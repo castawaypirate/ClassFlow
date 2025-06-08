@@ -1,0 +1,7 @@
+.custom-list-item {
+    transition: background-color 0.2s ease;
+}
+
+.custom-list-item:hover {
+    background-color: #f8f9fa;
+} 
