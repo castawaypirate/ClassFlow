@@ -1,0 +1,15 @@
+version: '3.8'
+
+services:
+  hourbook:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "8080:80"
+    volumes:
+      - ./Database:/app/Database
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Production
+      - ConnectionStrings__DefaultConnection=Data Source=/app/Database/hourbook.db
+    restart: unless-stopped 
