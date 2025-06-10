@@ -1,8 +1,9 @@
 ﻿@page "/"
 @rendermode InteractiveServer
-@using HourBook.Data
+@using global::HourBook.Data
 @using Microsoft.EntityFrameworkCore
 @inject AppDbContext DbContext
+
 <h1 class="text-center mb-4 mt-4">HourBook</h1>
 <div class="container py-4">
     <div class="row justify-content-center">
@@ -10,26 +11,30 @@
             <div class="card shadow-sm">
                 <div class="card-body">
                     <div class="mb-4">
-                        <input @bind="newEntry" 
-                               @bind:event="oninput" 
-                               placeholder="Type and press Enter to add" 
+                        
+                        <input @bind="_newEntry"
+                               @bind:event="oninput"
+                               placeholder="Type and press Enter to add new entry"
                                @onkeyup="HandleNewEntryKeyPress"
-                               class="form-control form-control-lg" />
+                               class="form-control form-control-lg"
+                               data-testid="new-entry-input"
+                        />
+                        
                     </div>
-
                     <ul class="list-group list-group-flush">
-                        @foreach (var entry in entries)
+                        @foreach (var entry in _entries)
                         {
-                            <li class="list-group-item d-flex justify-content-between align-items-start custom-list-item">
+                            <li class="list-group-item d-flex justify-content-between align-items-start custom-list-item"
+                                data-testid="entry-@entry.Id">
                                 <div class="ms-2 me-auto w-100">
-                                    @if (editingEntry?.Id == entry.Id)
+                                    @if (_editingEntry?.Id == entry.Id)
                                     {
-                                        <input @ref="editInput"
-                                               @bind="editingEntry.Content" 
-                                               @bind:event="oninput" 
-                                               @onkeyup="HandleKeyPress" 
+                                        <input @ref="_editInput"
+                                               @bind="_editingEntry.Content"
+                                               @bind:event="oninput"
+                                               @onkeyup="HandleKeyPress"
                                                @onblur="SaveEdit"
-                                               class="form-control" />
+                                               class="form-control"/>
                                     }
                                     else
                                     {
@@ -52,10 +57,10 @@
 </div>
 
 @code {
-    private string newEntry = "";
-    private List<Entry> entries = new();
-    private Entry? editingEntry;
-    private ElementReference editInput;
+    private string _newEntry = "";
+    private List<Entry> _entries = [];
+    private Entry? _editingEntry;
+    private ElementReference _editInput;
 
     protected override async Task OnInitializedAsync()
     {
@@ -64,31 +69,31 @@
 
     private async Task LoadEntries()
     {
-        entries = await DbContext.Entries.OrderByDescending(e => e.CreatedAt).ToListAsync();
+        _entries = await DbContext.Entries.OrderByDescending(e => e.CreatedAt).ToListAsync();
     }
 
     private async Task HandleNewEntryKeyPress(KeyboardEventArgs e)
     {
-        if (e.Key == "Enter" && !string.IsNullOrWhiteSpace(newEntry))
+        if (e.Key == "Enter" && !string.IsNullOrWhiteSpace(_newEntry))
         {
             var now = DateTime.UtcNow;
             var entry = new Entry 
             { 
                 Id = Guid.NewGuid(), 
-                Content = newEntry,
+                Content = _newEntry,
                 CreatedAt = now,
                 UpdatedAt = now
             };
             DbContext.Entries.Add(entry);
             await DbContext.SaveChangesAsync();
             await LoadEntries();
-            newEntry = "";
+            _newEntry = "";
         }
     }
 
     private async Task StartEditing(Entry entry)
     {
-        editingEntry = new Entry 
+        _editingEntry = new Entry 
         { 
             Id = entry.Id, 
             Content = entry.Content,
@@ -96,17 +101,17 @@
             UpdatedAt = entry.UpdatedAt
         };
         await Task.Delay(50); // Small delay to ensure the input is rendered
-        await editInput.FocusAsync();
+        await _editInput.FocusAsync();
     }
 
     private async Task SaveEdit()
     {
-        if (editingEntry != null)
+        if (_editingEntry != null)
         {
-            if (string.IsNullOrWhiteSpace(editingEntry.Content))
+            if (string.IsNullOrWhiteSpace(_editingEntry.Content))
             {
                 // Delete the entry if it's empty
-                var entry = await DbContext.Entries.FindAsync(editingEntry.Id);
+                var entry = await DbContext.Entries.FindAsync(_editingEntry.Id);
                 if (entry != null)
                 {
                     DbContext.Entries.Remove(entry);
@@ -116,29 +121,30 @@
             else
             {
                 // Update the entry if it has content
-                var entry = await DbContext.Entries.FindAsync(editingEntry.Id);
+                var entry = await DbContext.Entries.FindAsync(_editingEntry.Id);
                 if (entry != null)
                 {
-                    entry.Content = editingEntry.Content;
+                    entry.Content = _editingEntry.Content;
                     entry.UpdatedAt = DateTime.UtcNow;
                     await DbContext.SaveChangesAsync();
                 }
             }
             await LoadEntries();
-            editingEntry = null;
+            _editingEntry = null;
         }
     }
 
     private async Task HandleKeyPress(KeyboardEventArgs e)
     {
-        if (e.Key == "Enter")
+        switch (e.Key)
         {
-            await SaveEdit();
-        }
-        else if (e.Key == "Escape")
-        {
-            editingEntry = null;
-            StateHasChanged();
+            case "Enter":
+                await SaveEdit();
+                break;
+            case "Escape":
+                _editingEntry = null;
+                StateHasChanged();
+                break;
         }
     }
 }
