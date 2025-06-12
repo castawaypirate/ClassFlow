@@ -2,19 +2,23 @@ using Bunit;
 using FluentAssertions;
 using HourBook.Components.Pages;
 using HourBook.Data;
+using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
+using Xunit.Abstractions;
 
 namespace HourBook.Tests.Components.Pages;
 
 public class HomeTests : TestContext, IDisposable
 {
+    private readonly ITestOutputHelper _testOutputHelper;
     private readonly AppDbContext _dbContext;
 
-    public HomeTests()
+    public HomeTests(ITestOutputHelper testOutputHelper)
     {
+        _testOutputHelper = testOutputHelper;
         // Create a unique database name for each test instance
         var databaseName = $"TestDb_{Guid.NewGuid()}";
         var options = new DbContextOptionsBuilder<AppDbContext>()
@@ -81,140 +85,88 @@ public class HomeTests : TestContext, IDisposable
     [Fact]
     public async Task Home_ShouldEditEntry()
     {
-        // Arrange - Add an entry to the database first
-        var originalEntry = new Entry
+        // Arrange - Add entry
+        var entry = new Entry
         {
             Id = Guid.NewGuid(),
-            Content = "Original content",
+            Content = "Test entry",
             CreatedAt = DateTime.UtcNow,
             UpdatedAt = DateTime.UtcNow
         };
-        
-        await _dbContext.Entries.AddAsync(originalEntry);
+
+        await _dbContext.Entries.AddRangeAsync(entry);
         await _dbContext.SaveChangesAsync();
 
         var cut = RenderComponent<Home>();
-        var updatedContent = "Updated content";
+        await Task.Delay(100);
 
-        // Allow component to load and render
+        // Act - Click entry
+        var entryContainer = cut.Find($"[data-testid='entry-{entry.Id}']");
+        var entryDiv = entryContainer.QuerySelector("div.fw-normal");
+        entryDiv.Click();
+        cut.Render();
+
+        // Act - Simulate user input
+        var entryInput = entryContainer.QuerySelector("input");
+        await entryInput.InputAsync(new ChangeEventArgs { Value = "Updated test entry" });
+        await entryInput.TriggerEventAsync("onkeyup", new KeyboardEventArgs { Key = "Enter" });
+
         await Task.Delay(100);
         
-        var entryContainer = cut.Find($"[data-testid='entry-{originalEntry.Id}']");
-        var clickableDiv = entryContainer.QuerySelector("div.fw-normal");
-        
-        Console.WriteLine($"Found input element: {entryContainer.ToMarkup()}");
+        // Find the li element using ID
+        entryContainer = cut.Find($"[data-testid='entry-{entry.Id}']");
+        var updatedEntryDiv = entryContainer.QuerySelector("div.fw-normal");
 
-        // Find the entry in the rendered component
-        // var entryElements = cut.FindAll("div, span, p").Where(el => 
-        //     el.TextContent.Contains("Original content")).ToList();
-        //
-        // if (entryElements.Any())
-        // {
-        //     // Click to edit (this depends on your component's edit mechanism)
-        //     var entryElement = entryElements.First();
-        //     // await entryElement.ClickAsync();
-        //
-        //     // Find input field that appears for editing
-        //     var editInputs = cut.FindAll("input");
-        //     if (editInputs.Any())
-        //     {
-        //         var editInput = editInputs.First();
-        //         
-        //         // Act - Update the content
-        //         await editInput.ChangeAsync(new Microsoft.AspNetCore.Components.ChangeEventArgs 
-        //         { 
-        //             Value = updatedContent 
-        //         });
-        //
-        //         await editInput.KeyPressAsync(new Microsoft.AspNetCore.Components.Web.KeyboardEventArgs 
-        //         { 
-        //             Key = "Enter" 
-        //         });
-        //
-        //         await Task.Delay(100);
-        //
-        //         // Assert
-        //         var updatedEntry = await _dbContext.Entries.FindAsync(originalEntry.Id);
-        //         updatedEntry.Should().NotBeNull();
-        //         updatedEntry!.Content.Should().Be(updatedContent);
-        //     }
-        // }
-        // else
-        // {
-        //     // If we can't find the entry in the UI, the test setup might be wrong
-        //     Assert.True(false, "Could not find the entry in the rendered component. Check if the component properly displays entries.");
-        // }
+        // Assert UI
+        Assert.NotNull(updatedEntryDiv);
+        Assert.Equal("Updated test entry", updatedEntryDiv.TextContent);
+
+        // Assert Database
+        var updatedEntry = await _dbContext.Entries.FindAsync(entry.Id);
+        Assert.Equal("Updated test entry", updatedEntry?.Content);
     }
 
+
     [Fact]
-    public async Task Home_ShouldDeleteEntryWhenEmpty()
+    public async Task Home_ShouldDeleteEntry()
     {
-        // Arrange - Add two entries
-        var entry1 = new Entry
+        // Arrange - Add entry
+        var entry = new Entry
         {
             Id = Guid.NewGuid(),
-            Content = "Entry to delete",
-            CreatedAt = DateTime.UtcNow,
-            UpdatedAt = DateTime.UtcNow
-        };
-        
-        var entry2 = new Entry
-        {
-            Id = Guid.NewGuid(),
-            Content = "Entry to keep",
+            Content = "Test entry",
             CreatedAt = DateTime.UtcNow,
             UpdatedAt = DateTime.UtcNow
         };
 
-        await _dbContext.Entries.AddRangeAsync(entry1, entry2);
+        await _dbContext.Entries.AddAsync(entry);
         await _dbContext.SaveChangesAsync();
-
-        var initialCount = await _dbContext.Entries.CountAsync();
-        initialCount.Should().Be(2);
 
         var cut = RenderComponent<Home>();
         await Task.Delay(100);
 
-        // Find and interact with the entry to delete
-        var entryElements = cut.FindAll("div, span, p").Where(el => 
-            el.TextContent.Contains("Entry to delete")).ToList();
+        // Act - Click entry
+        var entryContainer = cut.Find($"[data-testid='entry-{entry.Id}']");
+        var entryDiv = entryContainer.QuerySelector("div.fw-normal");
+        entryDiv.Click();
+        cut.Render();
+        
+        // Act - Simulate user input
+        var entryInput = entryContainer.QuerySelector("input");
+        await entryInput.InputAsync(new ChangeEventArgs { Value = "" });
+        await entryInput.TriggerEventAsync("onkeyup", new KeyboardEventArgs { Key = "Enter" });
 
-        if (entryElements.Any())
-        {
-            var entryElement = entryElements.First();
-            // await entryElement.ClickAsync();
+        await Task.Delay(100);
+        
+        // Find the li element using ID
+        var deletedElements = cut.FindAll($"[data-testid='entry-{entry.Id}']");
+        
+        // Assert UI
+        Assert.Empty(deletedElements);
 
-            var editInputs = cut.FindAll("input");
-            if (editInputs.Any())
-            {
-                var editInput = editInputs.First();
-                
-                // Act - Clear the content (should trigger deletion)
-                await editInput.ChangeAsync(new Microsoft.AspNetCore.Components.ChangeEventArgs 
-                { 
-                    Value = "" 
-                });
-
-                await editInput.KeyPressAsync(new Microsoft.AspNetCore.Components.Web.KeyboardEventArgs 
-                { 
-                    Key = "Enter" 
-                });
-
-                await Task.Delay(100);
-
-                // Assert
-                var finalCount = await _dbContext.Entries.CountAsync();
-                finalCount.Should().Be(1, "because one entry should have been deleted");
-                
-                var remainingEntry = await _dbContext.Entries.FirstOrDefaultAsync();
-                remainingEntry.Should().NotBeNull();
-                remainingEntry!.Content.Should().Be("Entry to keep");
-            }
-        }
-        else
-        {
-            Assert.True(false, "Could not find the entry to delete in the rendered component.");
-        }
+        // Assert Database
+        var updatedEntry = await _dbContext.Entries.FindAsync(entry.Id);
+        Assert.Null(updatedEntry);
     }
 
     public void Dispose()
