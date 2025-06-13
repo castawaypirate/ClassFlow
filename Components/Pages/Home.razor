@@ -17,7 +17,7 @@
                                placeholder="Type and press Enter to add new entry"
                                @onkeyup="HandleNewEntryKeyPress"
                                class="form-control form-control-lg"
-                               data-testid="new-entry-input"
+                               data-testid="new-entry-input" 
                         />
                         
                     </div>
@@ -34,14 +34,16 @@
                                                @bind:event="oninput"
                                                @onkeyup="HandleKeyPress"
                                                @onblur="SaveEdit"
-                                               class="form-control"/>
+                                               class="form-control"
+                                        />
                                     }
                                     else
                                     {
                                         <div class="d-flex justify-content-between align-items-center">
                                             <div class="fw-normal" @onclick="() => StartEditing(entry)">@entry.Content</div>
                                             <small class="text-muted">
-                                                Created: @entry.CreatedAt.ToLocalTime().ToString("g")<br/>
+                                                Created: @entry.CreatedAt.ToLocalTime().ToString("g")
+                                                <br/>
                                                 Updated: @entry.UpdatedAt.ToLocalTime().ToString("g")
                                             </small>
                                         </div>
@@ -72,14 +74,14 @@
         _entries = await DbContext.Entries.OrderByDescending(e => e.CreatedAt).ToListAsync();
     }
 
-    private async Task HandleNewEntryKeyPress(KeyboardEventArgs e)
+    private async Task AddNewEntry()
     {
-        if (e.Key == "Enter" && !string.IsNullOrWhiteSpace(_newEntry))
+        if (!string.IsNullOrWhiteSpace(_newEntry))
         {
             var now = DateTime.UtcNow;
-            var entry = new Entry 
-            { 
-                Id = Guid.NewGuid(), 
+            var entry = new Entry
+            {
+                Id = Guid.NewGuid(),
                 Content = _newEntry,
                 CreatedAt = now,
                 UpdatedAt = now
@@ -90,6 +92,7 @@
             _newEntry = "";
         }
     }
+
 
     private async Task StartEditing(Entry entry)
     {
@@ -131,6 +134,14 @@
             }
             await LoadEntries();
             _editingEntry = null;
+        }
+    }
+    
+    private async Task HandleNewEntryKeyPress(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter")
+        {
+            await AddNewEntry();
         }
     }
 

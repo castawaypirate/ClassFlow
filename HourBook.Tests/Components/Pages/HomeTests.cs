@@ -5,11 +5,9 @@ using HourBook.Data;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
-using Xunit;
 using Xunit.Abstractions;
 
-namespace HourBook.Tests.Components.Pages;
+namespace HourBook.HourBook.Tests.Components.Pages;
 
 public class HomeTests : TestContext, IDisposable
 {
@@ -35,7 +33,7 @@ public class HomeTests : TestContext, IDisposable
     }
 
     [Fact]
-    public void Home_ShouldRenderCorrectly()
+    public void PageShouldRenderCorrectly()
     {
         // Arrange & Act
         var cut = RenderComponent<Home>();
@@ -45,131 +43,460 @@ public class HomeTests : TestContext, IDisposable
         
         var titleElement = cut.Find("h1");
         titleElement.Should().NotBeNull("because the page should have a title containing 'HourBook'");
-    }
-
-    [Fact]
-    public void Home_ShouldHaveInputField()
-    {
-        // Arrange & Act
-        var cut = RenderComponent<Home>();
-
+        
         var input = cut.Find("input[data-testid='new-entry-input']");
         input.Should().NotBeNull("because the input field is required for adding new entries");
     }
-
+    
     [Fact]
-    public async Task Home_ShouldAddNewEntry()
+    public async Task TypingAndPressingEnterAddsEntryToUi()
     {
         // Arrange
         var cut = RenderComponent<Home>();
-        var testContent = "Test entry";
 
-        // Find the input field using ID
-        var input = cut.Find("input[data-testid='new-entry-input']");
-        input.Should().NotBeNull("because the input field is required for adding new entries");
-        
-        // Act - Simulate user input
-        input.Input("Test entry");
-        await input.TriggerEventAsync("onkeyup", new KeyboardEventArgs { Key = "Enter" });
-        
-        // Allow time for async operations
-        await Task.Delay(100);
-        
+        // Act
+        var input = cut.Find("input[data-testid=\"new-entry-input\"]");
+        var testContent = "Test Entry";
+
+        await input.InputAsync(new ChangeEventArgs { Value = testContent });
+        await input.KeyUpAsync(new KeyboardEventArgs { Key = "Enter" });
+
         // Assert
+        var listItem = cut.FindAll("li.list-group-item")
+            .FirstOrDefault(li => li.InnerHtml.Contains(testContent));
+    
+        Assert.NotNull(listItem);
+        Assert.Contains(testContent, listItem.InnerHtml);
+
+        // Also assert that input is cleared
+        Assert.Equal(string.Empty, input.GetAttribute("value"));
+    }
+    
+    [Fact]
+    public async Task AddNewEntryPersistsToDatabase()
+    {
+        // Arrange
+        var cut = RenderComponent<Home>();
+        var testContent = "Database Entry";
+
+        // Act
+        var input = cut.Find("input[data-testid=\"new-entry-input\"]");
+        await input.InputAsync(new ChangeEventArgs { Value = testContent });
+        await input.KeyUpAsync(new KeyboardEventArgs { Key = "Enter" });
+
+        // Assert (DB level)
         var entries = await _dbContext.Entries.ToListAsync();
         var entry = entries.FirstOrDefault(e => e.Content == testContent);
-        entry.Should().NotBeNull($"because an entry with content '{testContent}' should have been added");
-        entry!.Content.Should().Be(testContent);
+
+        Assert.NotNull(entry);
+        Assert.Equal(testContent, entry.Content);
+        Assert.True(entry.CreatedAt <= DateTime.UtcNow);
+        Assert.True(entry.UpdatedAt <= DateTime.UtcNow);
     }
 
+    
     [Fact]
-    public async Task Home_ShouldEditEntry()
+    public async Task ClickingOnEntrySwitchesToEditMode()
     {
-        // Arrange - Add entry
-        var entry = new Entry
-        {
-            Id = Guid.NewGuid(),
-            Content = "Test entry",
-            CreatedAt = DateTime.UtcNow,
-            UpdatedAt = DateTime.UtcNow
-        };
+        // Arrange
+        var testContent = "Editable Entry";
+        var now = DateTime.UtcNow;
+        var entryId = Guid.NewGuid();
 
-        await _dbContext.Entries.AddRangeAsync(entry);
+        // Pre-populate DB
+        _dbContext.Entries.Add(new Entry
+        {
+            Id = entryId,
+            Content = testContent,
+            CreatedAt = now,
+            UpdatedAt = now
+        });
+        await _dbContext.SaveChangesAsync();
+
+        // Act
+        var cut = RenderComponent<Home>();
+
+        // Wait for entries to load
+        await Task.Delay(100); // optional depending on timing
+
+        // Find the entry display div
+        var listItem = cut.Find($"li[data-testid=\"entry-{entryId}\"]");
+
+        // Find the clickable div inside the entry and click it
+        var clickableDiv = listItem.QuerySelector("div.fw-normal");
+        Assert.NotNull(clickableDiv);
+
+        await clickableDiv.ClickAsync(new MouseEventArgs());
+
+        // Assert: the input should now be visible inside the same list item
+        var editInput = listItem.QuerySelector("input");
+        Assert.NotNull(editInput);
+        Assert.Equal(testContent, editInput.GetAttribute("value"));
+    }
+    
+    [Fact]
+    public async Task EditingEntryAndPressingEnterUpdatesUi()
+    {
+        // Arrange
+        var originalContent = "Original Entry";
+        var updatedContent = "Updated Entry";
+        var now = DateTime.UtcNow;
+        var entryId = Guid.NewGuid();
+
+        _dbContext.Entries.Add(new Entry
+        {
+            Id = entryId,
+            Content = originalContent,
+            CreatedAt = now,
+            UpdatedAt = now
+        });
         await _dbContext.SaveChangesAsync();
 
         var cut = RenderComponent<Home>();
-        await Task.Delay(100);
 
-        // Act - Click entry
-        var entryContainer = cut.Find($"[data-testid='entry-{entry.Id}']");
-        var entryDiv = entryContainer.QuerySelector("div.fw-normal");
-        entryDiv.Click();
-        cut.Render();
+        // Find the entry list item
+        var listItem = cut.Find($"li[data-testid=\"entry-{entryId}\"]");
 
-        // Act - Simulate user input
-        var entryInput = entryContainer.QuerySelector("input");
-        await entryInput.InputAsync(new ChangeEventArgs { Value = "Updated test entry" });
-        await entryInput.TriggerEventAsync("onkeyup", new KeyboardEventArgs { Key = "Enter" });
+        // Click to enter edit mode
+        var contentDiv = listItem.QuerySelector("div.fw-normal");
+        Assert.NotNull(contentDiv);
+        await contentDiv.ClickAsync(new MouseEventArgs());
 
-        await Task.Delay(100);
-        
-        // Find the li element using ID
-        entryContainer = cut.Find($"[data-testid='entry-{entry.Id}']");
-        var updatedEntryDiv = entryContainer.QuerySelector("div.fw-normal");
+        // Find the input and simulate user typing
+        var input = listItem.QuerySelector("input");
+        Assert.NotNull(input);
 
-        // Assert UI
-        Assert.NotNull(updatedEntryDiv);
-        Assert.Equal("Updated test entry", updatedEntryDiv.TextContent);
+        await input.InputAsync(new ChangeEventArgs { Value = updatedContent });
+        await input.TriggerEventAsync("onkeyup", new KeyboardEventArgs { Key = "Enter" });
 
-        // Assert Database
-        var updatedEntry = await _dbContext.Entries.FindAsync(entry.Id);
-        Assert.Equal("Updated test entry", updatedEntry?.Content);
+        // Assert: input is gone, new content is shown
+        var updatedDiv = listItem.QuerySelector("div.fw-normal");
+        Assert.NotNull(updatedDiv);
+        Assert.Equal(updatedContent, updatedDiv.TextContent.Trim());
     }
-
-
+    
     [Fact]
-    public async Task Home_ShouldDeleteEntry()
+    public async Task PressingEscapeCancelsEditAndRestoresOriginalContentInUi()
     {
-        // Arrange - Add entry
-        var entry = new Entry
-        {
-            Id = Guid.NewGuid(),
-            Content = "Test entry",
-            CreatedAt = DateTime.UtcNow,
-            UpdatedAt = DateTime.UtcNow
-        };
+        // Arrange
+        var originalContent = "Original Entry";
+        var attemptedUpdate = "Attempted Update";
+        var now = DateTime.UtcNow;
+        var entryId = Guid.NewGuid();
 
-        await _dbContext.Entries.AddAsync(entry);
+        _dbContext.Entries.Add(new Entry
+        {
+            Id = entryId,
+            Content = originalContent,
+            CreatedAt = now,
+            UpdatedAt = now
+        });
         await _dbContext.SaveChangesAsync();
 
         var cut = RenderComponent<Home>();
-        await Task.Delay(100);
 
-        // Act - Click entry
-        var entryContainer = cut.Find($"[data-testid='entry-{entry.Id}']");
-        var entryDiv = entryContainer.QuerySelector("div.fw-normal");
-        entryDiv.Click();
-        cut.Render();
-        
-        // Act - Simulate user input
-        var entryInput = entryContainer.QuerySelector("input");
-        await entryInput.InputAsync(new ChangeEventArgs { Value = "" });
-        await entryInput.TriggerEventAsync("onkeyup", new KeyboardEventArgs { Key = "Enter" });
+        var listItem = cut.Find($"li[data-testid=\"entry-{entryId}\"]");
 
-        await Task.Delay(100);
-        
-        // Find the li element using ID
-        var deletedElements = cut.FindAll($"[data-testid='entry-{entry.Id}']");
-        
-        // Assert UI
-        Assert.Empty(deletedElements);
+        // Click to edit
+        var contentDiv = listItem.QuerySelector("div.fw-normal");
+        Assert.NotNull(contentDiv);
+        await contentDiv.ClickAsync(new MouseEventArgs());
 
-        // Assert Database
-        var updatedEntry = await _dbContext.Entries.FindAsync(entry.Id);
-        Assert.Null(updatedEntry);
+        // Edit the content
+        var input = listItem.QuerySelector("input");
+        Assert.NotNull(input);
+
+        await input.InputAsync(new ChangeEventArgs { Value = attemptedUpdate });
+        await input.TriggerEventAsync("onkeyup", new KeyboardEventArgs { Key = "Escape" });
+
+        // Assert: input is gone, original content is visible again
+        var div = listItem.QuerySelector("div.fw-normal");
+        Assert.NotNull(div);
+        Assert.Equal(originalContent, div.TextContent.Trim());
+    }
+    
+    [Fact]
+    public async Task EditingEntryAndBlurringUpdatesUi()
+    {
+        // Arrange
+        var originalContent = "Original Entry";
+        var updatedContent = "Updated via Blur";
+        var now = DateTime.UtcNow;
+        var entryId = Guid.NewGuid();
+
+        _dbContext.Entries.Add(new Entry
+        {
+            Id = entryId,
+            Content = originalContent,
+            CreatedAt = now,
+            UpdatedAt = now
+        });
+        await _dbContext.SaveChangesAsync();
+
+        var cut = RenderComponent<Home>();
+
+        var listItem = cut.Find($"li[data-testid=\"entry-{entryId}\"]");
+
+        // Enter edit mode
+        var contentDiv = listItem.QuerySelector("div.fw-normal");
+        Assert.NotNull(contentDiv);
+        await contentDiv.ClickAsync(new MouseEventArgs());
+
+        // Change value
+        var input = listItem.QuerySelector("input");
+        Assert.NotNull(input);
+        await input.InputAsync(new ChangeEventArgs { Value = updatedContent });
+
+        // Trigger blur (simulating user clicking away)
+        await input.TriggerEventAsync("onblur", new FocusEventArgs());
+
+        // Assert: input has disappeared and content div has updated content
+        var newContentDiv = listItem.QuerySelector("div.fw-normal");
+        Assert.NotNull(newContentDiv);
+        Assert.Equal(updatedContent, newContentDiv.TextContent.Trim());
+    }
+    
+    [Fact]
+    public async Task EditingEntryAndPressingEnterUpdatesDatabase()
+    {
+        // Arrange
+        var originalContent = "Original Entry";
+        var updatedContent = "Updated Entry";
+        var now = DateTime.UtcNow;
+        var entryId = Guid.NewGuid();
+
+        _dbContext.Entries.Add(new Entry
+        {
+            Id = entryId,
+            Content = originalContent,
+            CreatedAt = now,
+            UpdatedAt = now
+        });
+        await _dbContext.SaveChangesAsync();
+
+        var cut = RenderComponent<Home>();
+
+        var listItem = cut.Find($"li[data-testid=\"entry-{entryId}\"]");
+
+        // Enter edit mode
+        var contentDiv = listItem.QuerySelector("div.fw-normal");
+        Assert.NotNull(contentDiv);
+        await contentDiv.ClickAsync(new MouseEventArgs());
+
+        // Change value and press Enter
+        var input = listItem.QuerySelector("input");
+        Assert.NotNull(input);
+        await input.InputAsync(new ChangeEventArgs { Value = updatedContent });
+        await input.TriggerEventAsync("onkeyup", new KeyboardEventArgs { Key = "Enter" });
+
+        // Act: reload the entry from the database
+        var entryFromDb = await _dbContext.Entries.FindAsync(entryId);
+
+        // Assert
+        Assert.NotNull(entryFromDb);
+        Assert.Equal(updatedContent, entryFromDb.Content);
+        Assert.True(entryFromDb.UpdatedAt > now); // Make sure UpdatedAt was modified
     }
 
-    public void Dispose()
+    [Fact]
+    public async Task EditingEntryAndBlurringPersistsChangeToDatabase()
+    {
+        // Arrange
+        var originalContent = "Original Entry";
+        var updatedContent = "Updated via Blur";
+        var now = DateTime.UtcNow;
+        var entryId = Guid.NewGuid();
+
+        _dbContext.Entries.Add(new Entry
+        {
+            Id = entryId,
+            Content = originalContent,
+            CreatedAt = now,
+            UpdatedAt = now
+        });
+        await _dbContext.SaveChangesAsync();
+
+        var cut = RenderComponent<Home>();
+
+        var listItem = cut.Find($"li[data-testid=\"entry-{entryId}\"]");
+
+        // Enter edit mode
+        var contentDiv = listItem.QuerySelector("div.fw-normal");
+        Assert.NotNull(contentDiv);
+        await contentDiv.ClickAsync(new MouseEventArgs());
+
+        // Change value
+        var input = listItem.QuerySelector("input");
+        Assert.NotNull(input);
+        await input.InputAsync(new ChangeEventArgs { Value = updatedContent });
+
+        // Simulate blur event (user clicks away)
+        await input.TriggerEventAsync("onblur", new FocusEventArgs());
+
+        // Assert: check database for updated content
+        var entryFromDb = await _dbContext.Entries.FindAsync(entryId);
+        Assert.NotNull(entryFromDb);
+        Assert.Equal(updatedContent, entryFromDb.Content);
+        Assert.True(entryFromDb.UpdatedAt > now);
+    }
+
+    [Fact]
+    public async Task EditingEntryToEmptyStringAndPressingEnterDeletesEntryFromUi()
+    {
+        // Arrange
+        var originalContent = "Entry To Delete";
+        var now = DateTime.UtcNow;
+        var entryId = Guid.NewGuid();
+
+        _dbContext.Entries.Add(new Entry
+        {
+            Id = entryId,
+            Content = originalContent,
+            CreatedAt = now,
+            UpdatedAt = now
+        });
+        await _dbContext.SaveChangesAsync();
+
+        var cut = RenderComponent<Home>();
+
+        var listItem = cut.Find($"li[data-testid=\"entry-{entryId}\"]");
+
+        // Enter edit mode
+        var contentDiv = listItem.QuerySelector("div.fw-normal");
+        Assert.NotNull(contentDiv);
+        await contentDiv.ClickAsync(new MouseEventArgs());
+
+        // Empty the input
+        var input = listItem.QuerySelector("input");
+        Assert.NotNull(input);
+        await input.InputAsync(new ChangeEventArgs { Value = string.Empty });
+        
+        // Press Enter
+        await input.TriggerEventAsync("onkeyup", new KeyboardEventArgs { Key = "Enter" });
+
+        // Assert: the li should no longer be present in the UI
+        var liElements = cut.FindAll($"li[data-testid=\"entry-{entryId}\"]");
+        Assert.Empty(liElements);
+    }
+    
+    [Fact]
+    public async Task EditingEntryToEmptyStringAndBlurringDeletesEntryFromUi()
+    {
+        // Arrange
+        var originalContent = "Entry To Delete";
+        var now = DateTime.UtcNow;
+        var entryId = Guid.NewGuid();
+
+        _dbContext.Entries.Add(new Entry
+        {
+            Id = entryId,
+            Content = originalContent,
+            CreatedAt = now,
+            UpdatedAt = now
+        });
+        await _dbContext.SaveChangesAsync();
+
+        var cut = RenderComponent<Home>();
+
+        var listItem = cut.Find($"li[data-testid=\"entry-{entryId}\"]");
+
+        // Enter edit mode
+        var contentDiv = listItem.QuerySelector("div.fw-normal");
+        Assert.NotNull(contentDiv);
+        await contentDiv.ClickAsync(new MouseEventArgs());
+
+        // Empty the input
+        var input = listItem.QuerySelector("input");
+        Assert.NotNull(input);
+        await input.InputAsync(new ChangeEventArgs { Value = string.Empty });
+
+        // Simulate blur (click away)
+        await input.TriggerEventAsync("onblur", new FocusEventArgs());
+
+        // Assert: the li should no longer be present in the UI
+        var liElements = cut.FindAll($"li[data-testid=\"entry-{entryId}\"]");
+        Assert.Empty(liElements);
+    }
+    
+    [Fact]
+    public async Task EditingEntryToEmptyStringAndPressingEnterDeletesEntryFromDatabase()
+    {
+        // Arrange
+        var originalContent = "Entry To Delete";
+        var now = DateTime.UtcNow;
+        var entryId = Guid.NewGuid();
+
+        _dbContext.Entries.Add(new Entry
+        {
+            Id = entryId,
+            Content = originalContent,
+            CreatedAt = now,
+            UpdatedAt = now
+        });
+        await _dbContext.SaveChangesAsync();
+
+        var cut = RenderComponent<Home>();
+
+        var listItem = cut.Find($"li[data-testid=\"entry-{entryId}\"]");
+
+        // Enter edit mode
+        var contentDiv = listItem.QuerySelector("div.fw-normal");
+        Assert.NotNull(contentDiv);
+        await contentDiv.ClickAsync(new MouseEventArgs());
+
+        // Clear input content
+        var input = listItem.QuerySelector("input");
+        Assert.NotNull(input);
+        await input.InputAsync(new ChangeEventArgs { Value = string.Empty });
+
+        // Simulate pressing Enter key
+        await input.TriggerEventAsync("onkeyup", new KeyboardEventArgs { Key = "Enter" });
+
+        // Assert: Entry no longer exists in database
+        var entryFromDb = await _dbContext.Entries.FindAsync(entryId);
+        Assert.Null(entryFromDb);
+    }
+
+    [Fact]
+    public async Task EditingEntryToEmptyStringAndBlurringDeletesEntryFromDatabase()
+    {
+        // Arrange
+        var originalContent = "Entry To Delete";
+        var now = DateTime.UtcNow;
+        var entryId = Guid.NewGuid();
+
+        _dbContext.Entries.Add(new Entry
+        {
+            Id = entryId,
+            Content = originalContent,
+            CreatedAt = now,
+            UpdatedAt = now
+        });
+        await _dbContext.SaveChangesAsync();
+
+        var cut = RenderComponent<Home>();
+
+        var listItem = cut.Find($"li[data-testid=\"entry-{entryId}\"]");
+
+        // Enter edit mode
+        var contentDiv = listItem.QuerySelector("div.fw-normal");
+        Assert.NotNull(contentDiv);
+        await contentDiv.ClickAsync(new MouseEventArgs());
+
+        // Clear input content
+        var input = listItem.QuerySelector("input");
+        Assert.NotNull(input);
+        await input.InputAsync(new ChangeEventArgs { Value = string.Empty });
+
+        // Trigger blur to save changes (and delete)
+        await input.TriggerEventAsync("onblur", new FocusEventArgs());
+
+        // Assert: Entry no longer exists in database
+        var entryFromDb = await _dbContext.Entries.FindAsync(entryId);
+        Assert.Null(entryFromDb);
+    }
+
+    public new void Dispose()
     {
         _dbContext?.Dispose();
     }
