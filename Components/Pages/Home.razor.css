@@ -4,4 +4,25 @@
 
 .custom-list-item:hover {
     background-color: #f8f9fa;
-} 
+}
+
+.order-btn {
+    line-height: 1;
+    font-size: 0.8rem;
+    transition: color 0.2s ease-in-out;
+    outline: none !important;
+    box-shadow: none !important;
+}
+
+.order-btn:hover:not(:disabled) {
+    color: #495057 !important;
+}
+
+.order-btn:disabled {
+    opacity: 0.3;
+}
+
+.order-btn:focus {
+    outline: none !important;
+    box-shadow: none !important;
+}

@@ -40,7 +40,21 @@
                                     else
                                     {
                                         <div class="d-flex justify-content-between align-items-center">
-                                            <div class="fw-normal" @onclick="() => StartEditing(entry)">@entry.Content</div>
+                                            <div class="d-flex align-items-center">
+                                                <div class="d-flex flex-column me-2">
+                                                    <button class="btn btn-link p-0 text-muted order-btn" 
+                                                            @onclick="() => MoveEntryUp(entry)"
+                                                            disabled="@(entry == _entries.First())">
+                                                        <i class="bi bi-caret-up-fill"></i>
+                                                    </button>
+                                                    <button class="btn btn-link p-0 text-muted order-btn" 
+                                                            @onclick="() => MoveEntryDown(entry)"
+                                                            disabled="@(entry == _entries.Last())">
+                                                        <i class="bi bi-caret-down-fill"></i>
+                                                    </button>
+                                                </div>
+                                                <div class="fw-normal" @onclick="() => StartEditing(entry)">@entry.Content</div>
+                                            </div>
                                             <small class="text-muted">
                                                 Created: @entry.CreatedAt.ToLocalTime().ToString("g")
                                                 <br/>
@@ -71,7 +85,7 @@
 
     private async Task LoadEntries()
     {
-        _entries = await DbContext.Entries.OrderByDescending(e => e.CreatedAt).ToListAsync();
+        _entries = await DbContext.Entries.OrderBy(e => e.Order).ToListAsync();
     }
 
     private async Task AddNewEntry()
@@ -79,12 +93,14 @@
         if (!string.IsNullOrWhiteSpace(_newEntry))
         {
             var now = DateTime.UtcNow;
+            var maxOrder = await DbContext.Entries.MaxAsync(e => (int?)e.Order) ?? -1;
             var entry = new Entry
             {
                 Id = Guid.NewGuid(),
                 Content = _newEntry,
                 CreatedAt = now,
-                UpdatedAt = now
+                UpdatedAt = now,
+                Order = maxOrder + 1
             };
             DbContext.Entries.Add(entry);
             await DbContext.SaveChangesAsync();
@@ -93,6 +109,35 @@
         }
     }
 
+    private async Task MoveEntryUp(Entry entry)
+    {
+        var currentIndex = _entries.IndexOf(entry);
+        if (currentIndex > 0)
+        {
+            var previousEntry = _entries[currentIndex - 1];
+            var tempOrder = entry.Order;
+            entry.Order = previousEntry.Order;
+            previousEntry.Order = tempOrder;
+
+            await DbContext.SaveChangesAsync();
+            await LoadEntries();
+        }
+    }
+
+    private async Task MoveEntryDown(Entry entry)
+    {
+        var currentIndex = _entries.IndexOf(entry);
+        if (currentIndex < _entries.Count - 1)
+        {
+            var nextEntry = _entries[currentIndex + 1];
+            var tempOrder = entry.Order;
+            entry.Order = nextEntry.Order;
+            nextEntry.Order = tempOrder;
+
+            await DbContext.SaveChangesAsync();
+            await LoadEntries();
+        }
+    }
 
     private async Task StartEditing(Entry entry)
     {
@@ -101,7 +146,8 @@
             Id = entry.Id, 
             Content = entry.Content,
             CreatedAt = entry.CreatedAt,
-            UpdatedAt = entry.UpdatedAt
+            UpdatedAt = entry.UpdatedAt,
+            Order = entry.Order
         };
         await Task.Delay(50); // Small delay to ensure the input is rendered
         await _editInput.FocusAsync();
