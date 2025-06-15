@@ -12,10 +12,11 @@
     transition: color 0.2s ease-in-out;
     outline: none !important;
     box-shadow: none !important;
+    color: #818c93 !important;
 }
 
 .order-btn:hover:not(:disabled) {
-    color: #495057 !important;
+    color: #373d43 !important;
 }
 
 .order-btn:disabled {

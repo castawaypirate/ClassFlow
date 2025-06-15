@@ -1,3 +1,4 @@
+using HourBook.Models;
 using Microsoft.EntityFrameworkCore;
 
 namespace HourBook.Data;

@@ -1,6 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 
-namespace HourBook;
+namespace HourBook.Models;
 
 public class Entry
 {
@@ -14,5 +14,5 @@ public class Entry
     
     public DateTime UpdatedAt { get; set; }
 
-    // public int Order { get; set; }
+    public int Order { get; set; }
 }
