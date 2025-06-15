@@ -14,5 +14,5 @@ public class Entry
     
     public DateTime UpdatedAt { get; set; }
 
-    public int Order { get; set; }
+    // public int Order { get; set; }
 }
