@@ -1,0 +1,39 @@
+@using global::HourBook.Models
+@if (IsVisible)
+{
+    <div class="modal-overlay" @onclick="OnOverlayClick">
+        <div class="modal-content" @onclick:stopPropagation="true">
+            <div class="modal-header">
+                <h5 class="modal-title">Entry Details</h5>
+                <button type="button" class="btn-close" @onclick="OnClose"></button>
+            </div>
+            <div class="modal-body">
+                @if (Entry != null)
+                {
+                    <p>@Entry.Content</p>
+                    <small class="text-muted">
+                        Created: @Entry.CreatedAt.ToLocalTime().ToString("g")
+                        <br/>
+                        Updated: @Entry.UpdatedAt.ToLocalTime().ToString("g")
+                    </small>
+                }
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter]
+    public bool IsVisible { get; set; }
+
+    [Parameter]
+    public Entry? Entry { get; set; }
+
+    [Parameter]
+    public EventCallback OnClose { get; set; }
+
+    private async Task OnOverlayClick()
+    {
+        await OnClose.InvokeAsync();
+    }
+} 

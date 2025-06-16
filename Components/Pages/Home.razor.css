@@ -1,9 +1,22 @@
 .custom-list-item {
     transition: background-color 0.2s ease;
+    cursor: pointer;
 }
 
 .custom-list-item:hover {
     background-color: #f8f9fa;
+}
+
+.custom-list-item .modal-trigger {
+    cursor: pointer;
+}
+
+.custom-list-item .order-btn {
+    cursor: pointer;
+}
+
+.custom-list-item .fw-normal {
+    cursor: text;
 }
 
 .order-btn {

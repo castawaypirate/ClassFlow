@@ -497,6 +497,199 @@ public class HomeTests : TestContext, IDisposable
         Assert.Null(entryFromDb);
     }
 
+    [Fact]
+    public async Task NewEntriesAreCreatedWithIncreasingOrder()
+    {
+        // Arrange
+        var cut = RenderComponent<Home>();
+        var testEntry_1 = "Test Entry 1";
+        var testEntry_2_ = "Test Entry 2";
+
+        // Act - Add Test Entry 1
+        var input = cut.Find("input[data-testid=\"new-entry-input\"]");
+        await input.InputAsync(new ChangeEventArgs { Value = testEntry_1 });
+        await input.KeyUpAsync(new KeyboardEventArgs { Key = "Enter" });
+
+        // Act - Add Test Entry 2
+        await input.InputAsync(new ChangeEventArgs { Value = testEntry_2_ });
+        await input.KeyUpAsync(new KeyboardEventArgs { Key = "Enter" });
+
+        // Assert
+        var entries = await _dbContext.Entries.ToListAsync();
+        var testEntry_1FromDb = entries.FirstOrDefault(e => e.Content == testEntry_1);
+        var testEntry_2_FromDb = entries.FirstOrDefault(e => e.Content == testEntry_2_);
+
+        Assert.NotNull(testEntry_1FromDb);
+        Assert.NotNull(testEntry_2_FromDb);
+        Assert.True(testEntry_2_FromDb.Order > testEntry_1FromDb.Order, 
+            "Test Entry 2 should have a greater order than the Test Entry 1");
+    }
+
+    [Fact]
+    public async Task NewEntriesAppearInCorrectOrderInUi()
+    {
+        // Arrange
+        var cut = RenderComponent<Home>();
+        var testEntry_1 = "Test Entry 1";
+        var testEntry_2_ = "Test Entry 2";
+
+        // Act - Add Test Entry 1
+        var input = cut.Find("input[data-testid=\"new-entry-input\"]");
+        await input.InputAsync(new ChangeEventArgs { Value = testEntry_1 });
+        await input.KeyUpAsync(new KeyboardEventArgs { Key = "Enter" });
+
+        // Act - Add Test Entry 2
+        await input.InputAsync(new ChangeEventArgs { Value = testEntry_2_ });
+        await input.KeyUpAsync(new KeyboardEventArgs { Key = "Enter" });
+
+        // Assert
+        var listItems = cut.FindAll("li.list-group-item");
+        Assert.Equal(2, listItems.Count);
+
+        // Test Entry 2 should be first in the list (top)
+        Assert.Contains(testEntry_2_, listItems[0].InnerHtml);
+        // Test Entry 1 should be second in the list (bottom)
+        Assert.Contains(testEntry_1, listItems[1].InnerHtml);
+    }
+    
+    [Fact]
+    public async Task MovingEntryUpUpdatesOrderInDatabase()
+    {
+        // Arrange
+        var cut = RenderComponent<Home>();
+        var testEntry_1 = "Test Entry 1";
+        var testEntry_2 = "Test Entry 2";
+
+        // Add two entries
+        var input = cut.Find("input[data-testid=\"new-entry-input\"]");
+        await input.InputAsync(new ChangeEventArgs { Value = testEntry_1 });
+        await input.KeyUpAsync(new KeyboardEventArgs { Key = "Enter" });
+        await input.InputAsync(new ChangeEventArgs { Value = testEntry_2 });
+        await input.KeyUpAsync(new KeyboardEventArgs { Key = "Enter" });
+
+        // Get the entries from database to verify initial state
+        var entries = await _dbContext.Entries.ToListAsync();
+        var testEntry_1_FromDb = entries.First(e => e.Content == testEntry_1);
+        var testEntry_2_FromDb = entries.First(e => e.Content == testEntry_2);
+        var initialFirstOrder = testEntry_1_FromDb.Order;
+        var initialSecondOrder = testEntry_2_FromDb.Order;
+
+        // Act - Click the up button on the Test Entry 2
+        var upButton = cut.Find($"li[data-testid=\"entry-{testEntry_1_FromDb.Id}\"] .order-up");
+        await upButton.ClickAsync(new MouseEventArgs());
+
+        // Assert
+        entries = await _dbContext.Entries.ToListAsync();
+        testEntry_1_FromDb = entries.First(e => e.Content == testEntry_1);
+        testEntry_2_FromDb = entries.First(e => e.Content == testEntry_2);
+
+        Assert.True(testEntry_1_FromDb.Order > initialFirstOrder, "Test Entry 1's order should increase");
+        Assert.True(testEntry_2_FromDb.Order < initialSecondOrder, "Test Entry 2's order should decrease");
+        Assert.True(testEntry_1_FromDb.Order > testEntry_2_FromDb.Order, "Test Entry 1 should now have higher order than Test Entry 2");
+    }
+
+    [Fact]
+    public async Task MovingEntryDownUpdatesOrderInDatabase()
+    {
+        // Arrange
+        var cut = RenderComponent<Home>();
+        var testEntry_1 = "Test Entry 1";
+        var testEntry_2 = "Test Entry 2";
+
+        // Add two entries
+        var input = cut.Find("input[data-testid=\"new-entry-input\"]");
+        await input.InputAsync(new ChangeEventArgs { Value = testEntry_1 });
+        await input.KeyUpAsync(new KeyboardEventArgs { Key = "Enter" });
+        await input.InputAsync(new ChangeEventArgs { Value = testEntry_2 });
+        await input.KeyUpAsync(new KeyboardEventArgs { Key = "Enter" });
+
+        // Get the entries from database to verify initial state
+        var entries = await _dbContext.Entries.ToListAsync();
+        var testEntry_1_FromDb = entries.First(e => e.Content == testEntry_1);
+        var testEntry_2_FromDb = entries.First(e => e.Content == testEntry_2);
+        var initialFirstOrder = testEntry_1_FromDb.Order;
+        var initialSecondOrder = testEntry_2_FromDb.Order;
+
+        // Act - Click the down button on the Test Entry 1
+        var downButton = cut.Find($"li[data-testid=\"entry-{testEntry_2_FromDb.Id}\"] .order-down");
+        await downButton.ClickAsync(new MouseEventArgs());
+
+        // Assert
+        entries = await _dbContext.Entries.ToListAsync();
+        testEntry_1_FromDb = entries.First(e => e.Content == testEntry_1);
+        testEntry_2_FromDb = entries.First(e => e.Content == testEntry_2);
+
+        Assert.True(testEntry_1_FromDb.Order > initialFirstOrder, "Test Entry 1's order should increase");
+        Assert.True(testEntry_2_FromDb.Order < initialSecondOrder, "Test Entry 2's order should decrease");
+        Assert.True(testEntry_1_FromDb.Order > testEntry_2_FromDb.Order, "Test Entry 1 should now have higher order than Test Entry 2");
+    }
+    
+    [Fact]
+    public async Task MovingEntryUpUpdatesOrderInUi()
+    {
+        // Arrange
+        var cut = RenderComponent<Home>();
+        var testEntry_1 = "Test Entry 1";
+        var testEntry_2 = "Test Entry 2";
+
+        // Add two entries
+        var input = cut.Find("input[data-testid=\"new-entry-input\"]");
+        await input.InputAsync(new ChangeEventArgs { Value = testEntry_1 });
+        await input.KeyUpAsync(new KeyboardEventArgs { Key = "Enter" });
+        await input.InputAsync(new ChangeEventArgs { Value = testEntry_2 });
+        await input.KeyUpAsync(new KeyboardEventArgs { Key = "Enter" });
+
+        // Get initial UI state
+        var listItems = cut.FindAll("li.list-group-item");
+        Assert.Equal(2, listItems.Count);
+        Assert.Contains(testEntry_2, listItems[0].InnerHtml); // First entry should be at top
+        Assert.Contains(testEntry_1, listItems[1].InnerHtml); // Second entry should be at bottom
+
+        // Act - Click the up button on the second entry
+        var upButton = listItems[1].QuerySelector(".order-up");
+        Assert.NotNull(upButton);
+        await upButton.ClickAsync(new MouseEventArgs());
+
+        // Assert - Verify UI order has changed
+        listItems = cut.FindAll("li.list-group-item");
+        Assert.Equal(2, listItems.Count);
+        Assert.Contains(testEntry_1, listItems[0].InnerHtml); // First entry should now be at top
+        Assert.Contains(testEntry_2, listItems[1].InnerHtml); // Second entry should now be at bottom
+    }
+
+    [Fact]
+    public async Task MovingEntryDownUpdatesOrderInUi()
+    {
+        // Arrange
+        var cut = RenderComponent<Home>();
+        var testEntry_1 = "Test Entry 1";
+        var testEntry_2 = "Test Entry 2";
+
+        // Add two entries
+        var input = cut.Find("input[data-testid=\"new-entry-input\"]");
+        await input.InputAsync(new ChangeEventArgs { Value = testEntry_1 });
+        await input.KeyUpAsync(new KeyboardEventArgs { Key = "Enter" });
+        await input.InputAsync(new ChangeEventArgs { Value = testEntry_2 });
+        await input.KeyUpAsync(new KeyboardEventArgs { Key = "Enter" });
+
+        // Get initial UI state
+        var listItems = cut.FindAll("li.list-group-item");
+        Assert.Equal(2, listItems.Count);
+        Assert.Contains(testEntry_2, listItems[0].InnerHtml); // First entry should be at top
+        Assert.Contains(testEntry_1, listItems[1].InnerHtml); // Second entry should be at bottom
+
+        // Act - Click the down button on the first entry
+        var downButton = listItems[0].QuerySelector(".order-down");
+        Assert.NotNull(downButton);
+        await downButton.ClickAsync(new MouseEventArgs());
+
+        // Assert - Verify UI order has changed
+        listItems = cut.FindAll("li.list-group-item");
+        Assert.Equal(2, listItems.Count);
+        Assert.Contains(testEntry_1, listItems[0].InnerHtml); // First entry should now be at top
+        Assert.Contains(testEntry_2, listItems[1].InnerHtml); // Second entry should now be at bottom
+    }
+
     public new void Dispose()
     {
         _dbContext?.Dispose();
