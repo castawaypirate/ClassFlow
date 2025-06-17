@@ -4,19 +4,42 @@
     <div class="modal-overlay" @onclick="OnOverlayClick">
         <div class="modal-content" @onclick:stopPropagation="true">
             <div class="modal-header">
-                <h5 class="modal-title">Entry Details</h5>
+                <h5 class="modal-title">@Entry?.Content</h5>
                 <button type="button" class="btn-close" @onclick="OnClose"></button>
             </div>
             <div class="modal-body">
-                @if (Entry != null)
-                {
-                    <p>@Entry.Content</p>
-                    <small class="text-muted">
-                        Created: @Entry.CreatedAt.ToLocalTime().ToString("g")
-                        <br/>
-                        Updated: @Entry.UpdatedAt.ToLocalTime().ToString("g")
-                    </small>
-                }
+                <div class="minutes-input-container">
+                    @if (isEditing)
+                    {
+                        <input type="text" 
+                               class="form-control" 
+                               placeholder="Commit your minutes" 
+                               @bind="minutesInput"
+                               @bind:event="oninput"
+                               @onkeyup="HandleKeyPress"
+                               @onblur="SaveMinutes"
+                               @ref="minutesInputRef" />
+                    }
+                    else
+                    {
+                        <div class="minutes-display">
+                            <span class="minutes-text" @onclick="StartEditing">
+                                @(string.IsNullOrEmpty(minutesInput) ? "Click to add minutes" : minutesInput)
+                            </span>
+                        </div>
+                    }
+                    <div class="error-message mt-1" style="opacity: @(showError ? "1" : "0")">we need a number dummie</div>
+                    <div class="progress mt-2">
+                        <div class="progress-bar" 
+                             role="progressbar" 
+                             style="width: @($"{Math.Min(progressPercentage, 100)}%"); background-color: @GetBarColor(progressPercentage);"
+                             aria-valuenow="@progressPercentage" 
+                             aria-valuemin="0" 
+                             aria-valuemax="100">
+                            @progressPercentage%
+                        </div>
+                    </div>
+                </div>
             </div>
         </div>
     </div>
@@ -32,8 +55,103 @@
     [Parameter]
     public EventCallback OnClose { get; set; }
 
+    private string minutesInput = "";
+    private int progressPercentage;
+    private const int MaxMinutes = 120;
+    private bool showError = false;
+    private bool isEditing = true;
+    private ElementReference minutesInputRef;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (string.IsNullOrEmpty(minutesInput))
+        {
+            isEditing = true;
+        }
+    }
+
     private async Task OnOverlayClick()
     {
         await OnClose.InvokeAsync();
+    }
+
+    private void StartEditing()
+    {
+        isEditing = true;
+        StateHasChanged();
+    }
+
+    private async Task SaveMinutes()
+    {
+        if (int.TryParse(minutesInput, out int minutes))
+        {
+            showError = false;
+            UpdateProgress(minutes);
+            isEditing = false;
+        }
+        else if (!string.IsNullOrEmpty(minutesInput))
+        {
+            showError = true;
+            minutesInput = "";
+            progressPercentage = 0;
+            await Task.Delay(2000); // Wait for 2 seconds
+            showError = false;
+        }
+        else
+        {
+            isEditing = true;
+        }
+    }
+
+    private async Task HandleKeyPress(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter")
+        {
+            await SaveMinutes();
+        }
+        else if (e.Key == "Escape")
+        {
+            isEditing = false;
+            StateHasChanged();
+        }
+    }
+
+    private void UpdateProgress(int minutes)
+    {
+        if (minutes > 0)
+        {
+            progressPercentage = (int)((minutes * 100.0) / MaxMinutes);
+        }
+        else
+        {
+            progressPercentage = 0;
+        }
+    }
+
+    private string GetBarColor(int percent)
+    {
+        // 0% = #ff2d2d (red), 50% = #ffe600 (yellow), 100% = #4cd137 (green)
+        if (percent <= 50)
+        {
+            // Interpolate from red to yellow
+            return InterpolateColor("#ff2d2d", "#ffe600", percent / 50.0);
+        }
+        else
+        {
+            // Interpolate from yellow to green
+            return InterpolateColor("#ffe600", "#4cd137", (percent - 50) / 50.0);
+        }
+    }
+
+    private string InterpolateColor(string hex1, string hex2, double t)
+    {
+        // Clamp t
+        t = Math.Max(0, Math.Min(1, t));
+        var c1 = System.Drawing.ColorTranslator.FromHtml(hex1);
+        var c2 = System.Drawing.ColorTranslator.FromHtml(hex2);
+        int r = (int)(c1.R + (c2.R - c1.R) * t);
+        int g = (int)(c1.G + (c2.G - c1.G) * t);
+        int b = (int)(c1.B + (c2.B - c1.B) * t);
+        return $"rgb({r},{g},{b})";
     }
 } 

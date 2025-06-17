@@ -2,8 +2,8 @@
     position: fixed;
     top: 0;
     left: 0;
-    width: 100%;
-    height: 100%;
+    right: 0;
+    bottom: 0;
     background-color: rgba(0, 0, 0, 0.5);
     display: flex;
     justify-content: center;
@@ -12,19 +12,18 @@
 }
 
 .modal-content {
-    background-color: white;
+    background: white;
     padding: 20px;
     border-radius: 8px;
-    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
-    width: 90%;
-    max-width: 500px;
+    min-width: 400px;
+    max-width: 90%;
 }
 
 .modal-header {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    margin-bottom: 15px;
+    margin-bottom: 20px;
 }
 
 .modal-title {
@@ -33,4 +32,53 @@
 
 .modal-body {
     margin-top: 15px;
+}
+
+.minutes-input-container {
+    padding: 10px 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.minutes-input-container input {
+    width: 100%;
+    padding: 10px;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    font-size: 16px;
+}
+
+.minutes-display {
+    width: 100%;
+    padding: 10px;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    font-size: 16px;
+    background-color: #fff;
+}
+
+.minutes-text {
+    cursor: text;
+}
+
+.error-message {
+    color: #ff0000;
+    font-size: 12px;
+    transition: opacity 0.3s ease;
+    min-height: 18px;
+}
+
+.progress {
+    height: 25px;
+    background-color: #f5f5f5;
+    border-radius: 4px;
+    overflow: hidden;
+}
+
+.progress-bar {
+    /* background: linear-gradient(90deg, #ff2d2d 0%, #ff9900 30%, #ffe600 60%, #4cd137 100%); */
+    color: white;
+    text-align: center;
+    line-height: 25px;
+    transition: width 1.5s cubic-bezier(0.4, 0, 0.2, 1), background-color 1.5s cubic-bezier(0.4, 0, 0.2, 1);
 } 
