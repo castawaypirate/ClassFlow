@@ -64,7 +64,7 @@
 .error-message {
     color: #ff0000;
     font-size: 12px;
-    transition: opacity 0.3s ease;
+    transition: opacity 0.8s ease;
     min-height: 18px;
 }
 
@@ -76,9 +76,15 @@
 }
 
 .progress-bar {
-    /* background: linear-gradient(90deg, #ff2d2d 0%, #ff9900 30%, #ffe600 60%, #4cd137 100%); */
     color: white;
     text-align: center;
     line-height: 25px;
     transition: width 1.5s cubic-bezier(0.4, 0, 0.2, 1), background-color 1.5s cubic-bezier(0.4, 0, 0.2, 1);
-} 
+}
+
+.minutes-input-row input {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 3rem;
+}

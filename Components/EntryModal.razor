@@ -1,4 +1,5 @@
 @using global::HourBook.Models
+@inject IJSRuntime JS
 @if (IsVisible)
 {
     <div class="modal-overlay" @onclick="OnOverlayClick">
@@ -9,25 +10,18 @@
             </div>
             <div class="modal-body">
                 <div class="minutes-input-container">
-                    @if (isEditing)
-                    {
+                    <div class="minutes-input-row" style="display: flex; align-items: center; gap: 8px;">
                         <input type="text" 
                                class="form-control" 
-                               placeholder="Commit your minutes" 
+                               placeholder="xxx" 
                                @bind="minutesInput"
                                @bind:event="oninput"
                                @onkeyup="HandleKeyPress"
                                @onblur="SaveMinutes"
-                               @ref="minutesInputRef" />
-                    }
-                    else
-                    {
-                        <div class="minutes-display">
-                            <span class="minutes-text" @onclick="StartEditing">
-                                @(string.IsNullOrEmpty(minutesInput) ? "Click to add minutes" : minutesInput)
-                            </span>
-                        </div>
-                    }
+                               @ref="minutesInputRef"
+                        />
+                        <div>minutes</div>
+                    </div>
                     <div class="error-message mt-1" style="opacity: @(showError ? "1" : "0")">we need a number dummie</div>
                     <div class="progress mt-2">
                         <div class="progress-bar" 
@@ -59,36 +53,22 @@
     private int progressPercentage;
     private const int MaxMinutes = 120;
     private bool showError = false;
-    private bool isEditing = true;
     private ElementReference minutesInputRef;
-
-    protected override async Task OnInitializedAsync()
-    {
-        if (string.IsNullOrEmpty(minutesInput))
-        {
-            isEditing = true;
-        }
-    }
 
     private async Task OnOverlayClick()
     {
         await OnClose.InvokeAsync();
     }
 
-    private void StartEditing()
-    {
-        isEditing = true;
-        StateHasChanged();
-    }
 
     private async Task SaveMinutes()
     {
         if (int.TryParse(minutesInput, out int minutes))
         {
+            await JS.InvokeVoidAsync("blurElement", minutesInputRef);
             showError = false;
             UpdateProgress(minutes);
-            isEditing = false;
-        }
+        } 
         else if (!string.IsNullOrEmpty(minutesInput))
         {
             showError = true;
@@ -96,10 +76,6 @@
             progressPercentage = 0;
             await Task.Delay(2000); // Wait for 2 seconds
             showError = false;
-        }
-        else
-        {
-            isEditing = true;
         }
     }
 
@@ -111,7 +87,7 @@
         }
         else if (e.Key == "Escape")
         {
-            isEditing = false;
+            await JS.InvokeVoidAsync("blurElement", minutesInputRef);
             StateHasChanged();
         }
     }
