@@ -87,3 +87,22 @@
     gap: 8px;
     width: 3rem;
 }
+
+.editable-section {
+    transition: opacity 0.3s ease, max-height 0.3s ease;
+    overflow: hidden;
+    will-change: opacity, max-height;
+}
+
+.editable-section.hidden {
+    opacity: 0;
+    max-height: 0;
+    pointer-events: none;
+}
+
+.editable-section.visible {
+    opacity: 1;
+    max-height: 500px; /* Adjust if your content might be taller */
+}
+
+
