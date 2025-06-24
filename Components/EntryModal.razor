@@ -1,3 +1,4 @@
+@using System.Net
 @using global::HourBook.Models
 @using PSC.Blazor.Components.MarkdownEditor.Models
 @inject IJSRuntime JS
@@ -85,7 +86,7 @@
     public EventCallback OnClose { get; set; }
 
     [Inject]
-    private HttpClient Http { get; set; } = default!;
+    private ApiService ApiService { get; set; } = default!;
 
     private string minutesInput = "";
     private int progressPercentage;
@@ -207,15 +208,9 @@
     {
         // Convert base64 to byte array
         var bytes = Convert.FromBase64String(entry.ContentBase64);
-        using var content = new MultipartFormDataContent();
-        content.Add(new ByteArrayContent(bytes), "file", entry.Name);
-
-        var response = await Http.PostAsync("/api/imageupload/upload", content);
-        if (!response.IsSuccessStatusCode)
+        var url = await ApiService.UploadFileAsync(bytes, entry.Name);
+        if (string.IsNullOrEmpty(url))
             throw new Exception("Image upload failed");
-
-        var json = await response.Content.ReadAsStringAsync();
-        var url = System.Text.Json.JsonDocument.Parse(json).RootElement.GetProperty("url").GetString();
         entry.UploadUrl = url;
         return entry;
     }

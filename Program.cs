@@ -1,3 +1,4 @@
+using HourBook;
 using HourBook.Data;
 using HourBook.Components;
 using Microsoft.AspNetCore.SignalR;
@@ -10,24 +11,37 @@ builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 
 // builder.Services.AddMarkdownEditor();
-builder.Services.AddHttpClient("Default", client =>
+builder.Services.AddHttpClient("Default", (sp, client) =>
 {
-    client.BaseAddress = new Uri("https://localhost:7184/"); // Change to your app's base URL if needed
+    var config = sp.GetRequiredService<IConfiguration>();
+    var baseAddress = config["ApiSettings:BaseAddress"];
+    client.BaseAddress = new Uri(baseAddress);
 });
-builder.Services.AddScoped(sp => sp.GetRequiredService<IHttpClientFactory>().CreateClient("Default"));
+
+// builder.Services.AddHttpClient();
 
 builder.Services.AddControllers();
 
-builder.Services.Configure<HubOptions>(options =>
+// builder.Services.Configure<HubOptions>(options =>
+// {
+//     options.EnableDetailedErrors = true;
+//
+//     // options.MaximumReceiveMessageSize = 1024 * 1024; // 1MB or use null
+//
+// }); 
+
+builder.Services.AddServerSideBlazor().AddHubOptions(o =>
 {
+    o.MaximumReceiveMessageSize = null;
+});
 
-    options.MaximumReceiveMessageSize = 1024 * 1024; // 1MB or use null
-
-}); 
 
 // Add DbContext
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseSqlite(builder.Configuration.GetConnectionString("DefaultConnection")));
+
+// Register a strongly-typed ApiService
+builder.Services.AddScoped<ApiService>();
 
 var app = builder.Build();
 
@@ -43,6 +57,7 @@ app.UseHttpsRedirection();
 
 app.UseStaticFiles();
 app.UseAntiforgery();
+
 
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();
