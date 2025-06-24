@@ -2,7 +2,7 @@
 
 #nullable disable
 
-namespace HourBook.Migrations
+namespace ClassFlow.Migrations
 {
     /// <inheritdoc />
     public partial class AddOrderToEntries : Migration

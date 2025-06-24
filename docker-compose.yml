@@ -1,7 +1,7 @@
 version: '3.8'
 
 services:
-  hourbook:
+  ClassFlow:
     build:
       context: .
       dockerfile: Dockerfile
@@ -11,5 +11,5 @@ services:
       - ./Database:/app/Database
     environment:
       - ASPNETCORE_ENVIRONMENT=Production
-      - ConnectionStrings__DefaultConnection=Data Source=/app/Database/hourbook.db
+      - ConnectionStrings__DefaultConnection=Data Source=/app/Database/ClassFlow.db
     restart: unless-stopped 

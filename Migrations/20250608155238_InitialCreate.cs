@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
 
-namespace HourBook.Migrations
+namespace ClassFlow.Migrations
 {
     /// <inheritdoc />
     public partial class InitialCreate : Migration

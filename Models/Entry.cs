@@ -1,6 +1,7 @@
+using System;
 using System.ComponentModel.DataAnnotations;
 
-namespace HourBook.Models;
+namespace ClassFlow.Models;
 
 public class Entry
 {

@@ -1,8 +1,13 @@
-using HourBook;
-using HourBook.Data;
-using HourBook.Components;
+using System;
+using ClassFlow;
+using ClassFlow.Data;
+using ClassFlow.Components;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 
 var builder = WebApplication.CreateBuilder(args);
 

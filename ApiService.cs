@@ -3,7 +3,7 @@ using System.Net.Http.Json;
 using System.Threading.Tasks;
 using System;
 
-namespace HourBook
+namespace ClassFlow
 {
     public class ApiService
     {
@@ -16,7 +16,7 @@ namespace HourBook
             _httpClient = _clientFactory.CreateClient("Default");
         }
 
-        public async Task<string?> UploadFileAsync(byte[] fileBytes, string fileName)
+        public virtual async Task<string?> UploadFileAsync(byte[] fileBytes, string fileName)
         {
             using var content = new MultipartFormDataContent();
             content.Add(new ByteArrayContent(fileBytes), "file", fileName);
