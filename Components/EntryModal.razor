@@ -1,4 +1,3 @@
-@using System.Net
 @using global::ClassFlow.Models
 @using PSC.Blazor.Components.MarkdownEditor.Models
 @inject IJSRuntime JS
@@ -212,6 +211,25 @@
         if (string.IsNullOrEmpty(url))
             throw new Exception("Image upload failed");
         entry.UploadUrl = url;
+
+        // Detect if file is an image by extension
+        var isImage = entry.Name.EndsWith(".png", StringComparison.OrdinalIgnoreCase) ||
+                      entry.Name.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase) ||
+                      entry.Name.EndsWith(".jpeg", StringComparison.OrdinalIgnoreCase) ||
+                      entry.Name.EndsWith(".gif", StringComparison.OrdinalIgnoreCase) ||
+                      entry.Name.EndsWith(".bmp", StringComparison.OrdinalIgnoreCase) ||
+                      entry.Name.EndsWith(".webp", StringComparison.OrdinalIgnoreCase);
+
+        if (!isImage)
+        {
+            // Append as a link with download attribute (HTML) to the end of the markdown
+            var htmlLink = $"<a href=\"{url}\" download>{entry.Name}</a>";
+            var currentValue = await editor.GetValueAsync();
+            await editor.SetValueAsync((currentValue ?? "") + "\n" + htmlLink);
+            // Prevent default image insertion
+            entry.UploadUrl = null;
+        }
+        // If image, let the editor insert as usual
         return entry;
     }
 }
