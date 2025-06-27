@@ -51,7 +51,7 @@ h1:focus {
 }
 
 .markdown-preview {
-    min-height: 15rem;
+    min-height: 10rem;
     max-height: 52.5vh;
     overflow-y: auto;
 }

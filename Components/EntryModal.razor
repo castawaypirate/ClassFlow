@@ -2,13 +2,15 @@
 @using PSC.Blazor.Components.MarkdownEditor.Models
 @inject IJSRuntime JS
 
-@if (IsVisible)
+@if (IsVisible || isAnimating)
 {
-    <div class="modal-overlay" @onclick="OnOverlayClick">
+    <div class="modal-overlay@(isOpen ? " open" : "")" @onclick="OnOverlayClick">
         <div class="modal-content" @onclick:stopPropagation="true">
             <div class="modal-header">
                 <h5 class="modal-title">@Entry?.Content</h5>
-                <button type="button" class="btn-close" @onclick="OnClose"></button>
+                <button type="button" class="esc-close-btn" title="Close (ESC)" @onclick="OnClose">
+                    <span class="esc-label">ESC</span>
+                </button>
             </div>
             <div class="modal-body">
                 <div class="minutes-input-container">
@@ -97,6 +99,25 @@
     private bool isEditMode = false;
     private string tempLessonNotes = ""; // To store temporary changes during editing
     private string tempMarkdownHtml = ""; // To store temporary changes during editing
+    private bool isOpen = false;
+    private bool isAnimating = false;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (IsVisible && !isOpen)
+        {
+            isAnimating = true;
+            await Task.Yield(); // allow render
+            isOpen = true;
+        }
+        else if (!IsVisible && isOpen)
+        {
+            isOpen = false;
+            // Wait for animation to finish before removing from DOM
+            await Task.Delay(300);
+            isAnimating = false;
+        }
+    }
 
     private async Task OnOverlayClick()
     {
@@ -241,5 +262,23 @@
         }
         // If image, let the editor insert as usual
         return entry;
+    }
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (isOpen)
+        {
+            JS.InvokeVoidAsync("addEscListener", DotNetObjectReference.Create(this));
+        }
+        else
+        {
+            JS.InvokeVoidAsync("removeEscListener");
+        }
+    }
+
+    [JSInvokable]
+    public async Task OnEscPressed()
+    {
+        await OnClose.InvokeAsync();
     }
 }
