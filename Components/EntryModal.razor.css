@@ -17,6 +17,9 @@
     border-radius: 8px;
     min-width: 400px;
     max-width: 90%;
+    min-height: 400px;
+    max-height: 90vh;
+    overflow-y: auto;
 }
 
 .modal-header {
