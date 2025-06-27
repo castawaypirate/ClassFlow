@@ -1,7 +1,7 @@
-using HourBook.Models;
+using ClassFlow.Models;
 using Microsoft.EntityFrameworkCore;
 
-namespace HourBook.Data;
+namespace ClassFlow.Data;
 
 public class AppDbContext : DbContext
 {

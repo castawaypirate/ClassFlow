@@ -9,6 +9,14 @@
     justify-content: center;
     align-items: center;
     z-index: 1000;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.modal-overlay.open {
+    opacity: 1;
+    pointer-events: auto;
 }
 
 .modal-content {
@@ -17,6 +25,17 @@
     border-radius: 8px;
     min-width: 400px;
     max-width: 90%;
+    min-height: 400px;
+    max-height: 90vh;
+    overflow-y: auto;
+    opacity: 0;
+    transform: scale(0.96) translateY(30px);
+    transition: opacity 0.3s cubic-bezier(0.4, 0, 0.2, 1), transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.modal-overlay.open .modal-content {
+    opacity: 1;
+    transform: scale(1) translateY(0);
 }
 
 .modal-header {
@@ -103,6 +122,29 @@
 .editable-section.visible {
     opacity: 1;
     max-height: 500px; /* Adjust if your content might be taller */
+}
+
+.esc-close-btn {
+    background: none;
+    border: none;
+    color: #888;
+    font-size: 1rem;
+    font-weight: bold;
+    padding: 0.25rem 0.75rem;
+    cursor: pointer;
+    border-radius: 4px;
+    transition: background 0.2s, color 0.2s;
+    margin-left: 8px;
+}
+.esc-close-btn:hover, .esc-close-btn:focus {
+    background: #f0f0f0;
+    color: #222;
+    outline: none;
+}
+.esc-label {
+    font-family: monospace;
+    letter-spacing: 0.05em;
+    font-size: 0.95em;
 }
 
 

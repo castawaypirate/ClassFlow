@@ -1,14 +1,19 @@
+using System;
+using System.Linq;
+using System.Threading.Tasks;
 using Bunit;
 using FluentAssertions;
-using HourBook.Components.Pages;
-using HourBook.Data;
-using HourBook.Models;
+using ClassFlow.Components.Pages;
+using ClassFlow.Data;
+using ClassFlow.Models;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Xunit.Abstractions;
+using ClassFlow;
 
-namespace HourBook.HourBook.Tests.Components.Pages;
+namespace ClassFlow.ClassFlow.Tests.Components.Pages;
 
 public class HomeTests : TestContext, IDisposable
 {
@@ -28,6 +33,7 @@ public class HomeTests : TestContext, IDisposable
 
         // Register services - register as scoped to match typical DI patterns
         Services.AddScoped<AppDbContext>(_ => _dbContext);
+        Services.AddScoped<ApiService, FakeApiService>();
         
         // Ensure database is created
         _dbContext.Database.EnsureCreated();
@@ -43,7 +49,7 @@ public class HomeTests : TestContext, IDisposable
         cut.Should().NotBeNull();
         
         var titleElement = cut.Find("h1");
-        titleElement.Should().NotBeNull("because the page should have a title containing 'HourBook'");
+        titleElement.Should().NotBeNull("because the page should have a title containing 'ClassFlow'");
         
         var input = cut.Find("input[data-testid='new-entry-input']");
         input.Should().NotBeNull("because the input field is required for adding new entries");
@@ -694,4 +700,16 @@ public class HomeTests : TestContext, IDisposable
     {
         _dbContext?.Dispose();
     }
+}
+
+public class FakeApiService : ApiService
+{
+    public FakeApiService() : base(new FakeHttpClientFactory()) { }
+    public override Task<string?> UploadFileAsync(byte[] fileBytes, string fileName)
+        => Task.FromResult<string?>("/uploads/fake-url.png");
+}
+
+public class FakeHttpClientFactory : IHttpClientFactory
+{
+    public HttpClient CreateClient(string name) => new HttpClient();
 }

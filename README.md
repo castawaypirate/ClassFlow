@@ -1,4 +1,4 @@
-# HourBook
+# ClassFlow
 
 A simple and elegant time tracking application built with Blazor and .NET 8.
 

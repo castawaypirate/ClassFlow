@@ -42,10 +42,23 @@ h1:focus {
     color: white;
 }
 
-    .blazor-error-boundary::after {
-        content: "An error has occurred."
-    }
+.blazor-error-boundary::after {
+    content: "An error has occurred."
+}
 
 .darker-border-checkbox.form-check-input {
     border-color: #929292;
+}
+
+.markdown-preview {
+    min-height: 10rem;
+    max-height: 52.5vh;
+    overflow-y: auto;
+}
+
+.markdown-preview img {
+    max-width: 100%;
+    height: auto;
+    max-height: 400px;
+    display: block;
 }

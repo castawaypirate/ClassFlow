@@ -1,6 +1,6 @@
 ﻿
 Microsoft Visual Studio Solution File, Format Version 12.00
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "HourBook", "HourBook.csproj", "{20C12842-4E02-4B75-B9C5-98EC0A56ACFD}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ClassFlow", "ClassFlow.csproj", "{20C12842-4E02-4B75-B9C5-98EC0A56ACFD}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution

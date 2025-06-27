@@ -1,18 +1,17 @@
 ﻿@page "/"
 @rendermode InteractiveServer
-@using global::HourBook.Data
-@using global::HourBook.Models
+@using global::ClassFlow.Data
+@using global::ClassFlow.Models
 @using Microsoft.EntityFrameworkCore
 @inject AppDbContext DbContext
 
-<h1 class="text-center mb-4 mt-4">HourBook</h1>
+<h1 class="text-center mb-4 mt-4">ClassFlow</h1>
 <div class="container py-4">
     <div class="row justify-content-center">
         <div class="col-md-8">
             <div class="card shadow-sm">
                 <div class="card-body">
                     <div class="mb-4">
-                        
                         <input @bind="_newEntry"
                                @bind:event="oninput"
                                placeholder="type and press Enter to add new lesson entry"

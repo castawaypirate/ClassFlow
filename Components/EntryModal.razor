@@ -1,12 +1,16 @@
-@using global::HourBook.Models
+@using global::ClassFlow.Models
+@using PSC.Blazor.Components.MarkdownEditor.Models
 @inject IJSRuntime JS
-@if (IsVisible)
+
+@if (IsVisible || isAnimating)
 {
-    <div class="modal-overlay" @onclick="OnOverlayClick">
+    <div class="modal-overlay@(isOpen ? " open" : "")" @onclick="OnOverlayClick">
         <div class="modal-content" @onclick:stopPropagation="true">
             <div class="modal-header">
                 <h5 class="modal-title">@Entry?.Content</h5>
-                <button type="button" class="btn-close" @onclick="OnClose"></button>
+                <button type="button" class="esc-close-btn" title="Close (ESC)" @onclick="OnClose">
+                    <span class="esc-label">ESC</span>
+                </button>
             </div>
             <div class="modal-body">
                 <div class="minutes-input-container">
@@ -37,18 +41,22 @@
                 <div class="mt-3">
                     <label for="lessonNotes" class="form-label">Lesson Notes</label>
                     <div class="editable-section @(isEditMode ? "visible" : "hidden")">
-                        <MarkdownEditor @bind-Value="@lessonNotes" 
-                                        ValueHTMLChanged="@OnMarkdownValueHTMLChanged" 
-                                        UploadImage="true" 
-                                        MinHeight="150px"/>
-                        <div class="mt-2">
+                        <MarkdownEditor 
+                            @bind-Value="@lessonNotes"
+                            ValueHTMLChanged="@OnMarkdownValueHTMLChanged"
+                            UploadImage="true"
+                            ImageUploadEndpoint="/api/imageupload/upload"
+                            CustomImageUpload="Upload"
+                            MinHeight="150px"
+                        />
+                        <div>
                             <button type="button" class="btn btn-primary me-2" @onclick="SaveAndExitEdit">Save</button>
                             <button type="button" class="btn btn-secondary" @onclick="CancelEdit">Cancel</button>
                         </div>
                     </div>
                     
                     <div class="editable-section @(!isEditMode ? "visible" : "hidden")">
-                        <div class="border rounded p-3" style="min-height: 150px;">
+                        <div class="border rounded p-3 markdown-preview">
                             @if (string.IsNullOrWhiteSpace(lessonNotes))
                             {
                                 <div class="text-muted">add notes for lesson here</div>
@@ -78,6 +86,9 @@
     [Parameter]
     public EventCallback OnClose { get; set; }
 
+    [Inject]
+    private ApiService ApiService { get; set; } = default!;
+
     private string minutesInput = "";
     private int progressPercentage;
     private const int MaxMinutes = 120;
@@ -88,6 +99,25 @@
     private bool isEditMode = false;
     private string tempLessonNotes = ""; // To store temporary changes during editing
     private string tempMarkdownHtml = ""; // To store temporary changes during editing
+    private bool isOpen = false;
+    private bool isAnimating = false;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (IsVisible && !isOpen)
+        {
+            isAnimating = true;
+            await Task.Yield(); // allow render
+            isOpen = true;
+        }
+        else if (!IsVisible && isOpen)
+        {
+            isOpen = false;
+            // Wait for animation to finish before removing from DOM
+            await Task.Delay(300);
+            isAnimating = false;
+        }
+    }
 
     private async Task OnOverlayClick()
     {
@@ -192,5 +222,63 @@
         // markdownHtml = tempMarkdownHtml; // Restore previous html
         isEditMode = false;
         StateHasChanged();
+    }
+
+    private async Task<FileEntry> Upload(MarkdownEditor editor, FileEntry entry)
+    {
+        // Convert base64 to byte array
+        var bytes = Convert.FromBase64String(entry.ContentBase64);
+        var url = await ApiService.UploadFileAsync(bytes, entry.Name);
+        if (string.IsNullOrEmpty(url))
+            throw new Exception("Image upload failed");
+        entry.UploadUrl = url;
+
+        // Detect if file is an image by extension
+        var isImage = entry.Name.EndsWith(".png", StringComparison.OrdinalIgnoreCase) ||
+                      entry.Name.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase) ||
+                      entry.Name.EndsWith(".jpeg", StringComparison.OrdinalIgnoreCase) ||
+                      entry.Name.EndsWith(".gif", StringComparison.OrdinalIgnoreCase) ||
+                      entry.Name.EndsWith(".bmp", StringComparison.OrdinalIgnoreCase) ||
+                      entry.Name.EndsWith(".webp", StringComparison.OrdinalIgnoreCase);
+
+        if (!isImage)
+        // {
+        //     // Instead of default ![name](url), insert with custom size
+        //     var markdownImage = $"<img src=\"{url}\" alt=\"{entry.Name}\" style=\"max-width:100%; max-height:300px;\" />";
+        //     var currentValue = await editor.GetValueAsync();
+        //     await editor.SetValueAsync((currentValue ?? "") + "\n" + markdownImage);
+        //
+        //     // Prevent default insertion by clearing UploadUrl
+        //     entry.UploadUrl = null;
+        // }
+        // else
+        {
+            // Append as a link with download attribute (HTML) to the end of the markdown
+            var htmlLink = $"<a href=\"{url}\" download>{entry.Name}</a>";
+            var currentValue = await editor.GetValueAsync();
+            await editor.SetValueAsync((currentValue ?? "") + "\n" + htmlLink);
+            // Prevent default image insertion
+            entry.UploadUrl = null;
+        }
+        // If image, let the editor insert as usual
+        return entry;
+    }
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (isOpen)
+        {
+            JS.InvokeVoidAsync("addEscListener", DotNetObjectReference.Create(this));
+        }
+        else
+        {
+            JS.InvokeVoidAsync("removeEscListener");
+        }
+    }
+
+    [JSInvokable]
+    public async Task OnEscPressed()
+    {
+        await OnClose.InvokeAsync();
     }
 }
