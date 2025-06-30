@@ -3,6 +3,7 @@
 @using global::ClassFlow.Data
 @using global::ClassFlow.Models
 @using Microsoft.EntityFrameworkCore
+@using Serilog
 @inject AppDbContext DbContext
 
 <h1 class="text-center mb-4 mt-4">ClassFlow</h1>
@@ -99,6 +100,7 @@
     private async Task LoadEntries()
     {
         _entries = await DbContext.Entries.OrderByDescending(e => e.Order).ToListAsync();
+        Log.Information("Entries loaded: {Count}", _entries.Count);
     }
 
     private async Task AddNewEntry()
@@ -117,6 +119,7 @@
             };
             DbContext.Entries.Add(entry);
             await DbContext.SaveChangesAsync();
+            Log.Information("New entry added: {EntryId}", entry.Id);
             await LoadEntries();
             _newEntry = "";
         }
@@ -131,6 +134,7 @@
             (entry.Order, previousEntry.Order) = (previousEntry.Order, entry.Order);
 
             await DbContext.SaveChangesAsync();
+            Log.Information("Entry moved up: {EntryId}", entry.Id);
             await LoadEntries();
         }
     }
@@ -144,6 +148,7 @@
             (entry.Order, nextEntry.Order) = (nextEntry.Order, entry.Order);
 
             await DbContext.SaveChangesAsync();
+            Log.Information("Entry moved down: {EntryId}", entry.Id);
             await LoadEntries();
         }
     }
@@ -174,6 +179,7 @@
                 {
                     DbContext.Entries.Remove(entry);
                     await DbContext.SaveChangesAsync();
+                    Log.Information("Entry deleted: {EntryId}", entry.Id);
                 }
             }
             else
@@ -185,6 +191,7 @@
                     entry.Content = _editingEntry.Content;
                     entry.UpdatedAt = DateTime.UtcNow;
                     await DbContext.SaveChangesAsync();
+                    Log.Information("Entry updated: {EntryId}", entry.Id);
                 }
             }
             await LoadEntries();
