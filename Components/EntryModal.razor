@@ -1,6 +1,7 @@
 @using global::ClassFlow.Models
 @using PSC.Blazor.Components.MarkdownEditor.Models
 @inject IJSRuntime JS
+@using Serilog
 
 @if (IsVisible || isAnimating)
 {
@@ -101,6 +102,7 @@
     private string tempMarkdownHtml = ""; // To store temporary changes during editing
     private bool isOpen = false;
     private bool isAnimating = false;
+    private Guid? _currentEntryId;
 
     protected override async Task OnParametersSetAsync()
     {
@@ -109,13 +111,16 @@
             isAnimating = true;
             await Task.Yield(); // allow render
             isOpen = true;
+            _currentEntryId = Entry?.Id;
+            Log.Information("EntryModal opened for entry: {EntryId}", _currentEntryId);
         }
         else if (!IsVisible && isOpen)
         {
             isOpen = false;
-            // Wait for animation to finish before removing from DOM
+            var entryId = _currentEntryId; // Use stored ID
             await Task.Delay(300);
             isAnimating = false;
+            Log.Information("EntryModal closed for entry: {EntryId}", entryId);
         }
     }
 
@@ -131,12 +136,14 @@
             await JS.InvokeVoidAsync("blurElement", minutesInputRef);
             showError = false;
             UpdateProgress(minutes);
+            Log.Information("Minutes saved in EntryModal: {Minutes}", minutes);
         } 
         else if (!string.IsNullOrEmpty(minutesInput))
         {
             showError = true;
             minutesInput = "";
             progressPercentage = 0;
+            Log.Warning("Invalid minutes input in EntryModal");
             await Task.Delay(2000); // Wait for 2 seconds
             showError = false;
         }
@@ -203,35 +210,38 @@
     private void EnterEditMode()
     {
         tempLessonNotes = lessonNotes; // Store current value as backup
-        // tempMarkdownHtml = markdownHtml; // Store current html as backup
         isEditMode = true;
+        Log.Information("EntryModal entered edit mode for entry: {EntryId}", Entry?.Id);
         StateHasChanged();
     }
 
     private void SaveAndExitEdit()
     {
-        // lessonNotes is already updated via @bind-Value on the MarkdownEditor
-        // markdownHtml = MarkdownEditor.ConvertMarkdownToHTML(lessonNotes);
         isEditMode = false;
+        Log.Information("EntryModal saved notes and exited edit mode for entry: {EntryId}", Entry?.Id);
         StateHasChanged();
     }
 
     private void CancelEdit()
     {
         lessonNotes = tempLessonNotes; // Restore previous value
-        // markdownHtml = tempMarkdownHtml; // Restore previous html
         isEditMode = false;
+        Log.Information("EntryModal canceled edit mode for entry: {EntryId}", Entry?.Id);
         StateHasChanged();
     }
 
     private async Task<FileEntry> Upload(MarkdownEditor editor, FileEntry entry)
     {
-        // Convert base64 to byte array
+        Log.Information("EntryModal file upload started: {FileName}", entry.Name);
         var bytes = Convert.FromBase64String(entry.ContentBase64);
         var url = await ApiService.UploadFileAsync(bytes, entry.Name);
         if (string.IsNullOrEmpty(url))
+        {
+            Log.Error("EntryModal file upload failed: {FileName}", entry.Name);
             throw new Exception("Image upload failed");
+        }
         entry.UploadUrl = url;
+        Log.Information("EntryModal file upload succeeded: {FileName}, URL: {Url}", entry.Name, url);
 
         // Detect if file is an image by extension
         var isImage = entry.Name.EndsWith(".png", StringComparison.OrdinalIgnoreCase) ||
@@ -242,16 +252,6 @@
                       entry.Name.EndsWith(".webp", StringComparison.OrdinalIgnoreCase);
 
         if (!isImage)
-        // {
-        //     // Instead of default ![name](url), insert with custom size
-        //     var markdownImage = $"<img src=\"{url}\" alt=\"{entry.Name}\" style=\"max-width:100%; max-height:300px;\" />";
-        //     var currentValue = await editor.GetValueAsync();
-        //     await editor.SetValueAsync((currentValue ?? "") + "\n" + markdownImage);
-        //
-        //     // Prevent default insertion by clearing UploadUrl
-        //     entry.UploadUrl = null;
-        // }
-        // else
         {
             // Append as a link with download attribute (HTML) to the end of the markdown
             var htmlLink = $"<a href=\"{url}\" download>{entry.Name}</a>";
