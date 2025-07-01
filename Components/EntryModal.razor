@@ -38,6 +38,12 @@
                             @progressPercentage%
                         </div>
                     </div>
+                    
+                </div>
+                <!-- Paid Checkbox UI -->
+                <div class="form-check mt-3 mb-2 d-flex align-items-center">
+                    <input class="form-check-input me-2" type="checkbox" id="paidCheckbox" @bind="isPaid" />
+                    <label class="form-check-label mb-0" for="paidCheckbox">paid</label>
                 </div>
                 <div class="mt-3">
                     <label for="lessonNotes" class="form-label">notes</label>
@@ -103,6 +109,8 @@
     private bool isOpen = false;
     private bool isAnimating = false;
     private Guid? _currentEntryId;
+    // UI-only paid state
+    private bool isPaid = false;
 
     protected override async Task OnParametersSetAsync()
     {
