@@ -6,7 +6,7 @@
 @if (IsVisible || isAnimating)
 {
     <div class="modal-overlay@(isOpen ? " open" : "")" @onclick="OnOverlayClick">
-        <div class="modal-content" @onclick:stopPropagation="true">
+        <div class="modal-content" @onclick:stopPropagation="true" style="position: relative;">
             <div class="modal-header">
                 <h5 class="modal-title">@Entry?.Content</h5>
                 <button type="button" class="esc-close-btn" title="Close (ESC)" @onclick="OnClose">
@@ -42,7 +42,7 @@
                 </div>
                 <!-- Paid Checkbox UI -->
                 <div class="form-check mt-3 mb-2 d-flex align-items-center">
-                    <input class="form-check-input me-2" type="checkbox" id="paidCheckbox" @bind="isPaid" />
+                    <input class="form-check-input me-2" type="checkbox" id="paidCheckbox" @onclick="ShowConfirmDialog" checked="@isPaid" />
                     <label class="form-check-label mb-0" for="paidCheckbox">paid</label>
                 </div>
                 <div class="mt-3">
@@ -79,6 +79,17 @@
                     </div>
                 </div>
             </div>
+            @if (showConfirmDialog)
+            {
+                <div class="confirm-dialog-overlay">
+                    <div class="confirm-dialog-box">
+                        <div class="d-flex justify-content-center gap-3">
+                            <button class="btn btn-primary btn-sm" @onclick="OnConfirmSure">sure</button>
+                            <button class="btn btn-secondary btn-sm" @onclick="OnConfirmNo">no</button>
+                        </div>
+                    </div>
+                </div>
+            }
         </div>
     </div>
 }
@@ -111,6 +122,7 @@
     private Guid? _currentEntryId;
     // UI-only paid state
     private bool isPaid = false;
+    private bool showConfirmDialog = false;
 
     protected override async Task OnParametersSetAsync()
     {
@@ -288,5 +300,20 @@
     public async Task OnEscPressed()
     {
         await OnClose.InvokeAsync();
+    }
+
+    private void ShowConfirmDialog(MouseEventArgs e)
+    {
+        showConfirmDialog = true;
+    }
+
+    private void OnConfirmSure()
+    {
+        showConfirmDialog = false;
+    }
+
+    private void OnConfirmNo()
+    {
+        showConfirmDialog = false;
     }
 }
