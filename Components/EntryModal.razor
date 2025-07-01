@@ -43,7 +43,10 @@
                 <!-- Paid Checkbox UI -->
                 <div class="form-check mt-3 mb-2 d-flex align-items-center">
                     <input class="form-check-input me-2" type="checkbox" id="paidCheckbox" @onclick="OnPaidCheckboxClicked" @onclick:preventDefault="true" checked="@isPaid" />
-                    <label class="form-check-label mb-0" for="paidCheckbox">paid</label>
+                    <label class="form-check-label mb-0 d-flex align-items-center" for="paidCheckbox">
+                        paid
+                        <span class="paid-emoji @(showPaidEmoji ? (paidEmojiFade ? "fade-out visible" : "visible") : "")" style="margin-left: 0.5em;">💸</span>
+                    </label>
                 </div>
                 <div class="mt-3">
                     <label for="lessonNotes" class="form-label">notes</label>
@@ -124,6 +127,8 @@
     private bool isPaid = false;
     private bool showConfirmDialog = false;
     private bool intendedPaidState = false; // New: to store intended state
+    private bool showPaidEmoji = false; // Controls emoji visibility
+    private bool paidEmojiFade = false; // Controls fade-out animation
 
     protected override async Task OnParametersSetAsync()
     {
@@ -316,10 +321,21 @@
         }
     }
 
-    private void OnConfirmSure()
+    private async void OnConfirmSure()
     {
         isPaid = intendedPaidState;
         showConfirmDialog = false;
+        showPaidEmoji = true;
+        paidEmojiFade = false;
+        StateHasChanged();
+        // Start fade-out after 1s, then hide after another 1s
+        await Task.Delay(1000);
+        paidEmojiFade = true;
+        StateHasChanged();
+        await Task.Delay(1000);
+        showPaidEmoji = false;
+        paidEmojiFade = false;
+        StateHasChanged();
     }
 
     private void OnConfirmNo()

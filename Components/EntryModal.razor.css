@@ -219,3 +219,25 @@
     border-color: #219150;
     outline: none;
 }
+
+.paid-emoji {
+    display: inline-block;
+    width: 1.2em;
+    height: 1em;
+    font-size: 2em;
+    opacity: 0;
+    transform: translateY(0);
+    transition: none;
+    vertical-align: middle;
+    pointer-events: none;
+}
+.paid-emoji.visible {
+    opacity: 1;
+    transform: translateY(0);
+    transition: none;
+}
+.paid-emoji.fade-out {
+    opacity: 0;
+    transform: translateY(-20px);
+    transition: opacity 1s linear, transform 1s linear;
+}
