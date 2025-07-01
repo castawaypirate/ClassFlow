@@ -85,7 +85,7 @@
             <div class="confirm-dialog-overlay@(showConfirmDialog ? " visible" : "")">
                 <div class="confirm-dialog-box">
                     <div class="d-flex justify-content-center mb-3">
-                        <img src="/assets/john-cena-are-you-sure-about-that.gif" alt="Are you sure about that?" style="max-width: 320px; max-height: 180px; border-radius: 12px;" />
+                        <img src="@gifSrc" alt="Are you sure about that?" style="max-width: 320px; max-height: 180px; border-radius: 12px;" />
                     </div>
                     <div class="d-flex justify-content-center gap-4">
                         <button class="btn btn-primary sure-button" @onclick="OnConfirmSure">sure</button>
@@ -129,6 +129,7 @@
     private bool intendedPaidState = false; // New: to store intended state
     private bool showPaidEmoji = false; // Controls emoji visibility
     private bool paidEmojiFade = false; // Controls fade-out animation
+    private string gifSrc = "/assets/john-cena-are-you-sure-about-that.gif";
 
     protected override async Task OnParametersSetAsync()
     {
@@ -317,6 +318,8 @@
         else
         {
             intendedPaidState = true;
+            // Force reload the GIF by updating the src with a unique query string
+            gifSrc = $"/assets/john-cena-are-you-sure-about-that.gif?t={DateTime.Now.Ticks}";
             showConfirmDialog = true;
         }
     }
