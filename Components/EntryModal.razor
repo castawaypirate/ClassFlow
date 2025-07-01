@@ -79,20 +79,17 @@
                     </div>
                 </div>
             </div>
-            @if (showConfirmDialog)
-            {
-                <div class="confirm-dialog-overlay">
-                    <div class="confirm-dialog-box">
-                        <div class="d-flex justify-content-center mb-3">
-                            <img src="/assets/john-cena-are-you-sure-about-that.gif" alt="Are you sure about that?" style="max-width: 320px; max-height: 180px; border-radius: 12px;" />
-                        </div>
-                        <div class="d-flex justify-content-center gap-4">
-                            <button class="btn btn-primary sure-button" @onclick="OnConfirmSure">sure</button>
-                            <button class="btn btn-secondary" @onclick="OnConfirmNo">no</button>
-                        </div>
+            <div class="confirm-dialog-overlay@(showConfirmDialog ? " visible" : "")">
+                <div class="confirm-dialog-box">
+                    <div class="d-flex justify-content-center mb-3">
+                        <img src="/assets/john-cena-are-you-sure-about-that.gif" alt="Are you sure about that?" style="max-width: 320px; max-height: 180px; border-radius: 12px;" />
+                    </div>
+                    <div class="d-flex justify-content-center gap-4">
+                        <button class="btn btn-primary sure-button" @onclick="OnConfirmSure">sure</button>
+                        <button class="btn btn-secondary" @onclick="OnConfirmNo">no</button>
                     </div>
                 </div>
-            }
+            </div>
         </div>
     </div>
 }
