@@ -107,6 +107,25 @@
     width: 3rem;
 }
 
+.form-check-input {
+    height: 1.25em;
+    width: 1.25em;
+}
+
+.form-check-input:checked {
+    background-color: #27ae60;
+    border-color: #27ae60;
+    accent-color: #27ae60;
+    box-shadow: 0 0 0 0.2rem #27ae6040;
+    outline: none;
+}
+
+.form-check-input:focus {
+    box-shadow: 0 0 0 0.2rem #27ae6040; /* green with some transparency */
+    border-color: #27ae60;
+    outline: none;
+}
+
 .editable-section {
     transition: opacity 0.3s ease, max-height 0.3s ease;
     overflow: hidden;
@@ -121,7 +140,7 @@
 
 .editable-section.visible {
     opacity: 1;
-    max-height: 500px; /* Adjust if your content might be taller */
+    max-height: 500px;
 }
 
 .esc-close-btn {
@@ -147,4 +166,78 @@
     font-size: 0.95em;
 }
 
+.confirm-dialog-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.4);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 1050;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.25s cubic-bezier(.4,0,.2,1);
+}
 
+.confirm-dialog-overlay.visible {
+    opacity: 1;
+    pointer-events: auto;
+}
+
+.confirm-dialog-box {
+    background: #fff;
+    border-radius: 16px;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.18);
+    padding: 2rem 2.5rem 1.5rem 2.5rem;
+    transform: scale(0.95) translateY(30px);
+    opacity: 0;
+    transition: 
+        opacity 0.25s cubic-bezier(.4,0,.2,1),
+        transform 0.25s cubic-bezier(.4,0,.2,1);
+}
+
+.confirm-dialog-overlay.visible .confirm-dialog-box {
+    transform: scale(1) translateY(0);
+    opacity: 1;
+}
+
+.sure-button {
+    background-color: #27ae60;
+    border-color: #27ae60;
+    accent-color: #27ae60;
+    outline: none;
+}
+
+.sure-button:hover {
+    background-color: #219150;
+    border-color: #219150;
+    outline: none;
+}
+
+.sure-button:focus {
+    background-color: #219150;
+    border-color: #219150;
+    outline: none;
+}
+
+.paid-emoji {
+    display: inline-block;
+    width: 1.2em;
+    height: 1em;
+    font-size: 2em;
+    opacity: 0;
+    transform: translateY(0);
+    transition: none;
+    vertical-align: middle;
+    pointer-events: none;
+}
+.paid-emoji.visible {
+    opacity: 1;
+    transform: translateY(0);
+    transition: none;
+}
+.paid-emoji.fade-out {
+    opacity: 0;
+    transform: translateY(-20px);
+    transition: opacity 1s linear, transform 1s linear;
+}
