@@ -24,12 +24,13 @@
                 <div class="minutes-input-container">
                     <div class="minutes-input-row" style="display: flex; align-items: center; gap: 8px;">
                         <input type="text" 
-                               class="form-control" 
+                               class="form-control minutes-input" 
                                placeholder="........" 
                                @bind="minutesInput"
                                @bind:event="oninput"
                                @onkeyup="HandleKeyPress"
                                @onblur="SaveMinutes"
+                               style="width:@minutesInputWidth"
                                @ref="minutesInputRef"/>
                         <div>minutes</div>
                     </div>
@@ -135,6 +136,8 @@
     private ApiService ApiService { get; set; } = default!;
 
     private string minutesInput = "";
+    private string minutesInputWidth =>
+        $"calc({Math.Max(2, minutesInput.Length)}ch + 1.5rem)";
     private int progressPercentage;
     private const int MaxMinutes = 120;
     private bool showError = false;
