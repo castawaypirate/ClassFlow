@@ -60,10 +60,16 @@
 
 .minutes-input-container input {
     width: 100%;
-    padding: 10px;
     border: 1px solid #ddd;
     border-radius: 4px;
-    font-size: 16px;
+    font-size: 1rem;
+}
+
+.minutes-input-row input {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 3rem;
 }
 
 .minutes-display {
@@ -98,13 +104,6 @@
     text-align: center;
     line-height: 25px;
     transition: width 1.5s cubic-bezier(0.4, 0, 0.2, 1), background-color 1.5s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-.minutes-input-row input {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    width: 3rem;
 }
 
 .form-check-input {
@@ -201,6 +200,46 @@
     opacity: 1;
 }
 
+.input-dialog-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.4);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 1050;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.25s cubic-bezier(.4,0,.2,1);
+}
+
+.input-dialog-overlay.visible {
+    opacity: 1;
+    pointer-events: auto;
+}
+
+.input-dialog-box {
+    background: #fff;
+    border-radius: 16px;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.18);
+    padding: 1rem;
+    transform: scale(0.95) translateY(30px);
+    opacity: 0;
+    transition:
+            opacity 0.25s cubic-bezier(.4,0,.2,1),
+            transform 0.25s cubic-bezier(.4,0,.2,1);
+}
+
+.input-dialog-overlay.visible .input-dialog-box {
+    transform: scale(1) translateY(0);
+    opacity: 1;
+}
+
+.input-dialog-box input.form-control {
+    min-width: 500px;
+    max-width: 100%;
+}
+
 .sure-button {
     background-color: #27ae60;
     border-color: #27ae60;
@@ -240,4 +279,33 @@
     opacity: 0;
     transform: translateY(-20px);
     transition: opacity 1s linear, transform 1s linear;
+}
+
+.add-subject-btn {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: #fff;
+    border: 1.5px solid #888;
+    color: #888;
+    font-size: 1rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    cursor: pointer;
+    transition: background 0.2s, border-color 0.2s, color 0.2s;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.03);
+    line-height: 1;
+}
+.add-subject-btn:hover, .add-subject-btn:focus {
+    background: #f5f5f5;
+    border-color: #555;
+    color: #555;
+    outline: none;
+}
+
+.add-subject-plus {
+    display: inline-block;
+    margin-top: -2px;
 }
