@@ -14,7 +14,7 @@
                 </button>
             </div>
             <div class="modal-body">
-                <div class="subjects-row" @onmouseover="() => showAddSubjectButton = true" @onmouseout="() => showAddSubjectButton = false">
+                <div class="subjects-row">
                     <div class="subjects-container">
                         @if (subjects.Count == 0)
                         {
@@ -29,10 +29,7 @@
                         }
                     </div>
                     <div class="subjects-label">subjects</div>
-                    @if (showAddSubjectButton)
-                    {
-                        <button class="add-subject-btn" @onclick="ShowAddSubjectDialog"><span class="add-subject-plus">+</span></button>
-                    }
+                    <button class="add-subject-btn show-on-hover" @onclick="ShowAddSubjectDialog"><span class="add-subject-plus">+</span></button>
                 </div>
                 <div class="minutes-input-container">
                     <div class="minutes-input-row" style="display: flex; align-items: center; gap: 8px;">
@@ -170,7 +167,6 @@
     private bool showPaidEmoji = false; // Controls emoji visibility
     private bool paidEmojiFade = false; // Controls fade-out animation
     private string gifSrc = "/assets/john-cena-are-you-sure-about-that.gif";
-    private bool showAddSubjectButton = false;
     private bool showAddSubjectDialog = false;
     private string newSubjectInput = string.Empty;
     private List<string> subjects = new(); // Add this to store subjects

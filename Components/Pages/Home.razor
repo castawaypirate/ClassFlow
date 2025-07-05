@@ -12,7 +12,7 @@
         <div class="col-md-8">
             <div class="card shadow-sm">
                 <div class="card-body">
-                    <div class="mb-4">
+                    <div class="mb-1">
                         <input @bind="_newEntry"
                                @bind:event="oninput"
                                placeholder="add new lesson entry..."
@@ -28,7 +28,7 @@
                             <li class="list-group-item d-flex justify-content-between align-items-start custom-list-item"
                                 data-testid="entry-@entry.Id"
                                 @onclick="() => ShowModal(entry)">
-                                <div class="ms-2 me-auto w-100">
+                                <div class="li-content me-auto w-100">
                                     @if (_editingEntry?.Id == entry.Id)
                                     {
                                         <input @ref="_editInput"
@@ -57,15 +57,17 @@
                                                     <i class="bi bi-caret-down-fill"></i>
                                                 </button>
                                             </div>
-                                            <div class="fw-normal flex-grow-1">
-                                                <span class="entry-text" @onclick:stopPropagation="true" @onclick="() => StartEditing(entry)">@entry.Content</span>
-                                            </div>
-                                            <div class="text-muted ms-2 date-info">
-                                                <small>
-                                                    Created: @entry.CreatedAt.ToLocalTime().ToString("g")
-                                                    <br/>
-                                                    Updated: @entry.UpdatedAt.ToLocalTime().ToString("g")
-                                                </small>
+                                            <div class="entry-content-wrapper flex-grow-1">
+                                                <div class="fw-normal">
+                                                    <span class="entry-text" @onclick:stopPropagation="true" @onclick="() => StartEditing(entry)">@entry.Content</span>
+                                                </div>
+                                                <div class="text-muted date-info">
+                                                    <small>
+                                                        Created: @entry.CreatedAt.ToLocalTime().ToString("g")
+                                                        <br/>
+                                                        Updated: @entry.UpdatedAt.ToLocalTime().ToString("g")
+                                                    </small>
+                                                </div>
                                             </div>
                                         </div>
                                     }
