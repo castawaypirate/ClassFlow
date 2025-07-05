@@ -14,8 +14,21 @@
                 </button>
             </div>
             <div class="modal-body">
-                <div class="subjects-row" @onmouseover="() => showAddSubjectButton = true" @onmouseout="() => showAddSubjectButton = false" style="display: flex; align-items: center; gap: 8px;">
-                    <div>subjects</div>
+                <div class="subjects-row" @onmouseover="() => showAddSubjectButton = true" @onmouseout="() => showAddSubjectButton = false">
+                    <div class="subjects-container">
+                        @if (subjects.Count == 0)
+                        {
+                            <div class="subject-gray-dash"></div>
+                        }
+                        else
+                        {
+                            @foreach (var subject in subjects)
+                            {
+                                <div class="subject-solid">@subject</div>
+                            }
+                        }
+                    </div>
+                    <div class="subjects-label">subjects</div>
                     @if (showAddSubjectButton)
                     {
                         <button class="add-subject-btn" @onclick="ShowAddSubjectDialog"><span class="add-subject-plus">+</span></button>
@@ -103,7 +116,7 @@
             </div>
             
             <div class="input-dialog-overlay@(showAddSubjectDialog ? " visible" : "")">
-                <div class="input-dialog-box" tabindex="0" @onkeydown="HandleInputDialogKeyDown">
+                <div class="input-dialog-box" tabindex="0">
                     <div>
                         <button type="button" class="esc-close-btn" title="Close (ESC)" @onclick="HideAddSubjectDialog" style="position: absolute; top: 12px; right: 12px;">
                             <span class="esc-label">esc</span>
@@ -113,7 +126,7 @@
                         </div>
                     </div>
                     <div class="d-flex flex-column align-items-center gap-3">
-                        <input class="form-control" placeholder="enter subject..." @bind="newSubjectInput"/>
+                        <input class="form-control" placeholder="enter subject..." @bind="newSubjectInput" @bind:event="oninput" @onkeydown="HandleInputDialogKeyDown"/>
                     </div>
                 </div>
             </div>
@@ -160,6 +173,8 @@
     private bool showAddSubjectButton = false;
     private bool showAddSubjectDialog = false;
     private string newSubjectInput = string.Empty;
+    private List<string> subjects = new(); // Add this to store subjects
+    private bool escHandledByInput = false;
 
     protected override async Task OnParametersSetAsync()
     {
@@ -336,6 +351,11 @@
     [JSInvokable]
     public async Task OnEscPressed()
     {
+        if (escHandledByInput)
+        {
+            escHandledByInput = false;
+            return;
+        }
         if (showAddSubjectDialog)
         {
             showAddSubjectDialog = false;
@@ -399,8 +419,17 @@
     {
         if (e.Key == "Escape")
         {
+            escHandledByInput = true;
             HideAddSubjectDialog();
-            await Task.Yield();
+            // Use a small delay to ensure the flag is set before the global handler runs
+            await Task.Delay(1);
+        }
+        else if (e.Key == "Enter" && !string.IsNullOrWhiteSpace(newSubjectInput))
+        {
+            subjects.Add(newSubjectInput.Trim());
+            newSubjectInput = string.Empty;
+            showAddSubjectDialog = false;
+            StateHasChanged();
         }
     }
 }
