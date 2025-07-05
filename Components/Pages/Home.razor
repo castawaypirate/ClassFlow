@@ -36,32 +36,31 @@
                                                @bind:event="oninput"
                                                @onkeyup="HandleKeyPress"
                                                @onblur="SaveEdit"
+                                               @onclick:stopPropagation="true"
                                                class="form-control"
                                         />
                                     }
                                     else
                                     {
                                         <div class="d-flex justify-content-between align-items-center">
-                                            <div class="d-flex align-items-center">
-                                                <div class="d-flex flex-column me-2 order-btns">
-                                                    <button class="btn btn-link p-0 text-muted order-btn order-up"
-                                                            @onclick:stopPropagation="true"
-                                                            @onclick="() => MoveEntryUp(entry)"
-                                                            disabled="@(entry == _entries.First())">
-                                                        <i class="bi bi-caret-up-fill"></i>
-                                                    </button>
-                                                    <button class="btn btn-link p-0 text-muted order-btn order-down"
-                                                            @onclick:stopPropagation="true"
-                                                            @onclick="() => MoveEntryDown(entry)"
-                                                            disabled="@(entry == _entries.Last())">
-                                                        <i class="bi bi-caret-down-fill"></i>
-                                                    </button>
-                                                </div>
-                                                <div class="fw-normal" 
-                                                     @onclick:stopPropagation="true"
-                                                     @onclick="() => StartEditing(entry)">@entry.Content</div>
+                                            <div class="d-flex flex-column me-2 order-btns">
+                                                <button class="btn btn-link p-0 text-muted order-btn order-up"
+                                                        @onclick:stopPropagation="true"
+                                                        @onclick="() => MoveEntryUp(entry)"
+                                                        disabled="@(entry == _entries.First())">
+                                                    <i class="bi bi-caret-up-fill"></i>
+                                                </button>
+                                                <button class="btn btn-link p-0 text-muted order-btn order-down"
+                                                        @onclick:stopPropagation="true"
+                                                        @onclick="() => MoveEntryDown(entry)"
+                                                        disabled="@(entry == _entries.Last())">
+                                                    <i class="bi bi-caret-down-fill"></i>
+                                                </button>
                                             </div>
-                                            <div class="text-muted">
+                                            <div class="fw-normal flex-grow-1">
+                                                <span class="entry-text" @onclick:stopPropagation="true" @onclick="() => StartEditing(entry)">@entry.Content</span>
+                                            </div>
+                                            <div class="text-muted ms-2 date-info">
                                                 <small>
                                                     Created: @entry.CreatedAt.ToLocalTime().ToString("g")
                                                     <br/>

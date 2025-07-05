@@ -7,7 +7,7 @@
 {
     <div class="modal-overlay@(isOpen ? " open" : "")" @onclick="OnOverlayClick">
         <div class="modal-content" @onclick:stopPropagation="true" style="position: relative;">
-            <div class="modal-header">
+            <div class="modal-header d-flex align-items-start justify-content-between">
                 <h5 class="modal-title">@Entry?.Content</h5>
                 <button type="button" class="esc-close-btn" title="Close (ESC)" @onclick="OnClose">
                     <span class="esc-label">esc</span>

@@ -16,7 +16,11 @@
 }
 
 .custom-list-item .fw-normal {
-    cursor: text;
+    word-break: break-word;
+    overflow-wrap: anywhere;
+    min-width: 0;
+    flex: 1 1 0;
+    margin-right: 1rem;
 }
 
 .order-btn {
@@ -39,4 +43,15 @@
 .order-btn:focus {
     outline: none !important;
     box-shadow: none !important;
+}
+
+.date-info {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    white-space: nowrap;
+}
+
+.entry-text:hover {
+    cursor: text;
 }
