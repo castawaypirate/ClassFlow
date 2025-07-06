@@ -16,4 +16,12 @@ public class Entry
     public DateTime UpdatedAt { get; set; }
 
     public int Order { get; set; }
+
+    // public List<string>? Subjects { get; set; }
+    
+    // public int? Minutes { get; set; }
+    
+    // public bool? IsPaid { get; set; }
+    
+    // public string? LessonNotes { get; set; }
 }

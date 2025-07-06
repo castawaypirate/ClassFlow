@@ -1,17 +1,12 @@
-using System;
-using System.Linq;
-using System.Threading.Tasks;
 using Bunit;
 using FluentAssertions;
 using ClassFlow.Components.Pages;
-using ClassFlow.Data;
 using ClassFlow.Models;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
 using Xunit.Abstractions;
-using ClassFlow;
+using ClassFlow.Infrastructure.Data;
 
 namespace ClassFlow.ClassFlow.Tests.Components.Pages;
 
