@@ -20,7 +20,6 @@
                                class="form-control form-control-lg"
                                data-testid="new-entry-input" 
                         />
-                        
                     </div>
                     <ul class="list-group list-group-flush">
                         @foreach (var entry in _entries)
@@ -164,7 +163,7 @@
             UpdatedAt = entry.UpdatedAt,
             Order = entry.Order
         };
-        await Task.Delay(50); // Small delay to ensure the input is rendered
+        await Task.Delay(50);
         await _editInput.FocusAsync();
     }
 
@@ -174,7 +173,6 @@
         {
             if (string.IsNullOrWhiteSpace(_editingEntry.Content))
             {
-                // Delete the entry if it's empty
                 var entry = await DbContext.Entries.FindAsync(_editingEntry.Id);
                 if (entry != null)
                 {
@@ -185,7 +183,6 @@
             }
             else
             {
-                // Update the entry if it has content
                 var entry = await DbContext.Entries.FindAsync(_editingEntry.Id);
                 if (entry != null)
                 {
