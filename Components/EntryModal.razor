@@ -1,12 +1,14 @@
 @using global::ClassFlow.Models
+@using global::ClassFlow.Infrastructure.Data
 @using PSC.Blazor.Components.MarkdownEditor.Models
 @inject IJSRuntime JS
+@inject AppDbContext DbContext
 @using Serilog
 
 @if (IsVisible || isAnimating)
 {
     <div class="modal-overlay@(isOpen ? " open" : "")" @onclick="OnOverlayClick">
-        <div class="modal-content" @onclick:stopPropagation="true" style="position: relative;">
+        <div class="modal-content" @onclick:stopPropagation="true" style="position: relative;" tabindex="-1" @ref="modalContentRef">
             <div class="modal-header d-flex align-items-start justify-content-between">
                 <h5 class="modal-title">@Entry?.Content</h5>
                 <button type="button" class="esc-close-btn" title="Close (ESC)" @onclick="OnClose">
@@ -149,6 +151,7 @@
     private const int MaxMinutes = 120;
     private bool showError = false;
     private ElementReference minutesInputRef;
+    private ElementReference modalContentRef;
     private MarkdownEditor? markdownEditorRef;
     private string lessonNotes = "";
     private string markdownHtml = "";
@@ -176,7 +179,18 @@
             isAnimating = true;
             await Task.Yield();
             isOpen = true;
-            _currentEntryId = Entry?.Id;
+            
+            // Only load subjects if this is a different entry
+            if (Entry != null && _currentEntryId != Entry.Id)
+            {
+                _currentEntryId = Entry.Id;
+                var dbEntry = await DbContext.Entries.FindAsync(Entry.Id);
+                if (dbEntry != null)
+                {
+                    subjects = dbEntry.Subjects ?? new List<string>();
+                }
+            }
+            
             Log.Information("EntryModal opened for entry: {EntryId}", _currentEntryId);
         }
         else if (!IsVisible && isOpen)
@@ -417,7 +431,30 @@
             subjects.Add(newSubjectInput.Trim());
             newSubjectInput = string.Empty;
             showAddSubjectDialog = false;
+            
+            // Save subjects to database
+            await SaveSubjectsToDatabase();
+            
             StateHasChanged();
+            
+            // Restore focus to modal after closing input dialog
+            await modalContentRef.FocusAsync();
+        }
+    }
+    
+    private async Task SaveSubjectsToDatabase()
+    {
+        if (Entry != null)
+        {
+            var dbEntry = await DbContext.Entries.FindAsync(Entry.Id);
+            if (dbEntry != null)
+            {
+                dbEntry.Subjects = new List<string>(subjects);
+                dbEntry.UpdatedAt = DateTime.UtcNow;
+                DbContext.Entry(dbEntry).Property(e => e.Subjects).IsModified = true;
+                await DbContext.SaveChangesAsync();
+                Log.Information("Subjects saved for entry: {EntryId}, Subjects: {Subjects}", Entry.Id, string.Join(", ", subjects));
+            }
         }
     }
 }
