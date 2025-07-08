@@ -24,14 +24,30 @@
                         }
                         else
                         {
-                            @foreach (var subject in subjects)
+                            @for (int i = 0; i < subjects.Count; i++)
                             {
-                                <div class="subject-solid">@subject</div>
+                                var index = i;
+                                var subject = subjects[i];
+                                <div class="subject-solid subject-deletable" style="position: relative;" @onclick="() => OnSubjectClick(index)" @oncontextmenu="() => OnSubjectLongPress(index)" @oncontextmenu:preventDefault="true">
+                                    @subject
+                                    @if (selectedSubjectIndex == index)
+                                    {
+                                        <div class="subject-delete-chip" @onclick="() => OnDeleteSubject(index)" @onclick:stopPropagation="true">
+                                            ×
+                                        </div>
+                                    }
+                                </div>
                             }
                         }
                     </div>
                     <div class="subjects-label">subjects</div>
-                    <button class="add-subject-btn show-on-hover" @onclick="ShowAddSubjectDialog"><span class="add-subject-plus">+</span></button>
+                    <button class="add-subject-btn show-on-hover" @onclick="ShowAddSubjectDialog" disabled="@isSavingSubjects"><span class="add-subject-plus">+</span></button>
+                </div>
+                <div>
+                    @if (!string.IsNullOrEmpty(subjectSaveError))
+                    {
+                        <div class="alert alert-danger alert-sm mt-2">@subjectSaveError</div>
+                    }
                 </div>
                 <div class="minutes-input-container">
                     <div class="minutes-input-row" style="display: flex; align-items: center; gap: 8px;">
@@ -171,6 +187,9 @@
     private string newSubjectInput = string.Empty;
     private List<string> subjects = new();
     private bool escHandledByInput = false;
+    private bool isSavingSubjects = false;
+    private string? subjectSaveError = null;
+    private int? selectedSubjectIndex = null;
 
     protected override async Task OnParametersSetAsync()
     {
@@ -426,9 +445,10 @@
             HideAddSubjectDialog();
             await Task.Delay(1);
         }
-        else if (e.Key == "Enter" && !string.IsNullOrWhiteSpace(newSubjectInput))
+        else if (e.Key == "Enter" && !string.IsNullOrWhiteSpace(newSubjectInput) && !isSavingSubjects)
         {
-            subjects.Add(newSubjectInput.Trim());
+            var newSubject = newSubjectInput.Trim();
+            subjects.Add(newSubject);
             newSubjectInput = string.Empty;
             showAddSubjectDialog = false;
             
@@ -444,7 +464,12 @@
     
     private async Task SaveSubjectsToDatabase()
     {
-        if (Entry != null)
+        if (Entry == null || isSavingSubjects) return;
+        
+        isSavingSubjects = true;
+        subjectSaveError = null;
+        
+        try
         {
             var dbEntry = await DbContext.Entries.FindAsync(Entry.Id);
             if (dbEntry != null)
@@ -453,8 +478,56 @@
                 dbEntry.UpdatedAt = DateTime.UtcNow;
                 DbContext.Entry(dbEntry).Property(e => e.Subjects).IsModified = true;
                 await DbContext.SaveChangesAsync();
+                
+                // Update the Entry parameter to keep UI in sync
+                Entry.Subjects = new List<string>(subjects);
+                Entry.UpdatedAt = dbEntry.UpdatedAt;
+                
                 Log.Information("Subjects saved for entry: {EntryId}, Subjects: {Subjects}", Entry.Id, string.Join(", ", subjects));
             }
+        }
+        catch (Exception ex)
+        {
+            subjectSaveError = "Failed to save subject. Please try again.";
+            Log.Error(ex, "Failed to save subjects for entry: {EntryId}", Entry.Id);
+            
+            // Remove the last added subject on failure
+            if (subjects.Count > 0)
+            {
+                subjects.RemoveAt(subjects.Count - 1);
+            }
+        }
+        finally
+        {
+            isSavingSubjects = false;
+            StateHasChanged();
+        }
+    }
+
+    private void OnSubjectClick(int index)
+    {
+        if (selectedSubjectIndex == index)
+        {
+            selectedSubjectIndex = null;
+        }
+        else
+        {
+            selectedSubjectIndex = index;
+        }
+    }
+
+    private void OnSubjectLongPress(int index)
+    {
+        selectedSubjectIndex = index;
+    }
+
+    private void OnDeleteSubject(int index)
+    {
+        if (index >= 0 && index < subjects.Count)
+        {
+            subjects.RemoveAt(index);
+            selectedSubjectIndex = null;
+            StateHasChanged();
         }
     }
 }
