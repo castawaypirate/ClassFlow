@@ -66,7 +66,7 @@
                     </div>
                     <div class="error-message mt-1" style="opacity: @(showError ? "1" : "0")">we need a number dummie</div>
                     <div class="progress mt-2">
-                        <div class="progress-bar" 
+                        <div class="progress-bar @(disableProgressAnimation ? "no-transition" : "")" 
                              role="progressbar" 
                              style="width: @($"{Math.Min(progressPercentage, 100)}%"); background-color: @GetBarColor(progressPercentage);"
                              aria-valuenow="@progressPercentage" 
@@ -192,6 +192,7 @@
     private bool isSavingSubjects = false;
     private string? subjectSaveError = null;
     private int? selectedSubjectIndex = null;
+    private bool disableProgressAnimation = false;
 
     protected override async Task OnParametersSetAsync()
     {
@@ -201,7 +202,7 @@
             await Task.Yield();
             isOpen = true;
             
-            // Only load subjects if this is a different entry
+            // Only load data if this is a different entry
             if (Entry != null && _currentEntryId != Entry.Id)
             {
                 _currentEntryId = Entry.Id;
@@ -209,6 +210,17 @@
                 if (dbEntry != null)
                 {
                     subjects = dbEntry.Subjects ?? new List<string>();
+                    minutesInput = dbEntry.Minutes?.ToString() ?? "";
+                    isPaid = dbEntry.IsPaid ?? false;
+                    
+                    // Disable animations when setting initial progress
+                    disableProgressAnimation = true;
+                    UpdateProgress(dbEntry.Minutes ?? 0);
+                    StateHasChanged();
+                    
+                    // Re-enable animations after a short delay
+                    await Task.Delay(100);
+                    disableProgressAnimation = false;
                 }
             }
             
@@ -231,12 +243,36 @@
 
     private async Task SaveMinutes()
     {
+        if (Entry == null) return;
+        
         if (int.TryParse(minutesInput, out int minutes))
         {
             await JS.InvokeVoidAsync("blurElement", minutesInputRef);
             showError = false;
             UpdateProgress(minutes);
-            Log.Information("Minutes saved in EntryModal: {Minutes}", minutes);
+            
+            // Save to database
+            try
+            {
+                var dbEntry = await DbContext.Entries.FindAsync(Entry.Id);
+                if (dbEntry != null)
+                {
+                    dbEntry.Minutes = minutes;
+                    dbEntry.UpdatedAt = DateTime.UtcNow;
+                    DbContext.Entry(dbEntry).Property(e => e.Minutes).IsModified = true;
+                    await DbContext.SaveChangesAsync();
+                    
+                    // Update the Entry parameter to keep UI in sync
+                    Entry.Minutes = minutes;
+                    Entry.UpdatedAt = dbEntry.UpdatedAt;
+                    
+                    Log.Information("Minutes saved in EntryModal: {Minutes} for entry: {EntryId}", minutes, Entry.Id);
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Error(ex, "Failed to save minutes for entry: {EntryId}", Entry.Id);
+            }
         } 
         else if (!string.IsNullOrEmpty(minutesInput))
         {
@@ -246,6 +282,32 @@
             Log.Warning("Invalid minutes input in EntryModal");
             await Task.Delay(2000);
             showError = false;
+        }
+        else if (string.IsNullOrEmpty(minutesInput))
+        {
+            // Remove minutes from database when input is empty
+            try
+            {
+                var dbEntry = await DbContext.Entries.FindAsync(Entry.Id);
+                if (dbEntry != null)
+                {
+                    dbEntry.Minutes = null;
+                    dbEntry.UpdatedAt = DateTime.UtcNow;
+                    DbContext.Entry(dbEntry).Property(e => e.Minutes).IsModified = true;
+                    await DbContext.SaveChangesAsync();
+                    
+                    // Update the Entry parameter to keep UI in sync
+                    Entry.Minutes = null;
+                    Entry.UpdatedAt = dbEntry.UpdatedAt;
+                    
+                    progressPercentage = 0;
+                    Log.Information("Minutes removed from entry: {EntryId}", Entry.Id);
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Error(ex, "Failed to remove minutes for entry: {EntryId}", Entry.Id);
+            }
         }
     }
 
@@ -266,7 +328,7 @@
     {
         if (minutes > 0)
         {
-            progressPercentage = (int)((minutes * 100.0) / MaxMinutes);
+            progressPercentage = Math.Max(1, (int)((minutes * 100.0) / MaxMinutes));
         }
         else
         {
@@ -393,11 +455,37 @@
         }
     }
 
-    private void OnPaidCheckboxClicked(MouseEventArgs e)
+    private async void OnPaidCheckboxClicked(MouseEventArgs e)
     {
         if (isPaid)
         {
             isPaid = false;
+            
+            // Save unpaid status to database
+            if (Entry != null)
+            {
+                try
+                {
+                    var dbEntry = await DbContext.Entries.FindAsync(Entry.Id);
+                    if (dbEntry != null)
+                    {
+                        dbEntry.IsPaid = false;
+                        dbEntry.UpdatedAt = DateTime.UtcNow;
+                        DbContext.Entry(dbEntry).Property(e => e.IsPaid).IsModified = true;
+                        await DbContext.SaveChangesAsync();
+                        
+                        // Update the Entry parameter to keep UI in sync
+                        Entry.IsPaid = false;
+                        Entry.UpdatedAt = dbEntry.UpdatedAt;
+                        
+                        Log.Information("Paid status saved in EntryModal: {IsPaid} for entry: {EntryId}", false, Entry.Id);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Log.Error(ex, "Failed to save paid status for entry: {EntryId}", Entry.Id);
+                }
+            }
         }
         else
         {
@@ -414,6 +502,33 @@
         showPaidEmoji = true;
         paidEmojiFade = false;
         StateHasChanged();
+        
+        // Save paid status to database
+        if (Entry != null)
+        {
+            try
+            {
+                var dbEntry = await DbContext.Entries.FindAsync(Entry.Id);
+                if (dbEntry != null)
+                {
+                    dbEntry.IsPaid = isPaid;
+                    dbEntry.UpdatedAt = DateTime.UtcNow;
+                    DbContext.Entry(dbEntry).Property(e => e.IsPaid).IsModified = true;
+                    await DbContext.SaveChangesAsync();
+                    
+                    // Update the Entry parameter to keep UI in sync
+                    Entry.IsPaid = isPaid;
+                    Entry.UpdatedAt = dbEntry.UpdatedAt;
+                    
+                    Log.Information("Paid status saved in EntryModal: {IsPaid} for entry: {EntryId}", isPaid, Entry.Id);
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Error(ex, "Failed to save paid status for entry: {EntryId}", Entry.Id);
+            }
+        }
+        
         await Task.Delay(1000);
         paidEmojiFade = true;
         StateHasChanged();
