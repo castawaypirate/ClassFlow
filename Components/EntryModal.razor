@@ -33,15 +33,17 @@
                                     @if (selectedSubjectIndex == index)
                                     {
                                         <div class="subject-delete-chip" @onclick="() => OnDeleteSubject(index)" @onclick:stopPropagation="true">
-                                            ×
+                                            <span class="delete-chip-x">×</span>
                                         </div>
                                     }
                                 </div>
                             }
                         }
                     </div>
-                    <div class="subjects-label">subjects</div>
-                    <button class="add-subject-btn show-on-hover" @onclick="ShowAddSubjectDialog" disabled="@isSavingSubjects"><span class="add-subject-plus">+</span></button>
+                    <div class="subjects-label-container">
+                        <div class="subjects-label">subjects</div>
+                        <button class="add-subject-btn show-on-hover" @onclick="ShowAddSubjectDialog" disabled="@isSavingSubjects"><span class="add-subject-plus">+</span></button>
+                    </div>
                 </div>
                 <div>
                     @if (!string.IsNullOrEmpty(subjectSaveError))
@@ -504,15 +506,20 @@
         }
     }
 
-    private void OnSubjectClick(int index)
+    private async Task OnSubjectClick(int index)
     {
         if (selectedSubjectIndex == index)
         {
+            // If clicking on already selected subject, ensure X chip is visible first, then deselect
+            await JS.InvokeVoidAsync("scrollSubjectIntoView", index);
+            await Task.Delay(50); // Small delay to let scroll complete
             selectedSubjectIndex = null;
         }
         else
         {
             selectedSubjectIndex = index;
+            // Scroll to show the delete chip when subject is selected
+            await JS.InvokeVoidAsync("scrollSubjectIntoView", index);
         }
     }
 
@@ -521,12 +528,16 @@
         selectedSubjectIndex = index;
     }
 
-    private void OnDeleteSubject(int index)
+    private async Task OnDeleteSubject(int index)
     {
         if (index >= 0 && index < subjects.Count)
         {
             subjects.RemoveAt(index);
             selectedSubjectIndex = null;
+            
+            // Save subjects to database
+            await SaveSubjectsToDatabase();
+            
             StateHasChanged();
         }
     }
