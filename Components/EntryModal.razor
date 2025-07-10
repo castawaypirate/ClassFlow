@@ -212,6 +212,7 @@
                     subjects = dbEntry.Subjects ?? new List<string>();
                     minutesInput = dbEntry.Minutes?.ToString() ?? "";
                     isPaid = dbEntry.IsPaid ?? false;
+                    lessonNotes = dbEntry.LessonNotes ?? "";
                     
                     // Disable animations when setting initial progress
                     disableProgressAnimation = true;
@@ -374,9 +375,36 @@
         StateHasChanged();
     }
 
-    private void SaveAndExitEdit()
+    private async Task SaveAndExitEdit()
     {
         isEditMode = false;
+        
+        // Save notes to database
+        if (Entry != null)
+        {
+            try
+            {
+                var dbEntry = await DbContext.Entries.FindAsync(Entry.Id);
+                if (dbEntry != null)
+                {
+                    dbEntry.LessonNotes = lessonNotes;
+                    dbEntry.UpdatedAt = DateTime.UtcNow;
+                    DbContext.Entry(dbEntry).Property(e => e.LessonNotes).IsModified = true;
+                    await DbContext.SaveChangesAsync();
+                    
+                    // Update the Entry parameter to keep UI in sync
+                    Entry.LessonNotes = lessonNotes;
+                    Entry.UpdatedAt = dbEntry.UpdatedAt;
+                    
+                    Log.Information("Notes saved in EntryModal for entry: {EntryId}", Entry.Id);
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Error(ex, "Failed to save notes for entry: {EntryId}", Entry.Id);
+            }
+        }
+        
         Log.Information("EntryModal saved notes and exited edit mode for entry: {EntryId}", Entry?.Id);
         StateHasChanged();
     }
