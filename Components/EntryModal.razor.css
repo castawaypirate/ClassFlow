@@ -462,6 +462,37 @@
     }
 }
 
+.markdown-editor-hidden {
+    max-height: 0;
+    overflow: hidden;
+    opacity: 0;
+    margin-top: 0;
+    margin-bottom: 0;
+    padding-top: 0;
+    padding-bottom: 0;
+    transform: translateY(-15px) scale(0.98);
+    border: none;
+    box-shadow: none;
+}
+
+.markdown-editor-visible {
+    max-height: 600px;
+    opacity: 1;
+    margin-top: inherit;
+    margin-bottom: inherit;
+    padding-top: inherit;
+    padding-bottom: inherit;
+    transform: translateY(0) scale(1);
+    transition: 
+        max-height 0.6s cubic-bezier(0.25, 0.46, 0.45, 0.94),
+        opacity 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94) 0.1s,
+        transform 0.5s cubic-bezier(0.25, 0.46, 0.45, 0.94) 0.05s,
+        margin 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94) 0.1s,
+        padding 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94) 0.1s,
+        border 0.3s ease 0.15s,
+        box-shadow 0.3s ease 0.2s;
+}
+
 @media (max-width: 767px) {
   .modal-content {
     min-width: unset;
