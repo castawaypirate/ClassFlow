@@ -86,6 +86,20 @@
                 <div class="mt-3">
                     <label for="lessonNotes" class="form-label">notes</label>
                     <!-- Debug: isEditMode=@isEditMode, isMarkdownReady=@isMarkdownReady -->
+                    
+                    <!-- Skeleton Loader -->
+                    <div class="markdown-skeleton @(isMarkdownReady ? "hidden" : "")">
+                        <div class="border rounded p-3" style="background-color: #fafafa;">
+                            <div class="skeleton-line long"></div>
+                            <div class="skeleton-line medium"></div>
+                            <div class="skeleton-line short"></div>
+                            <div class="skeleton-line long"></div>
+                        </div>
+                        <div class="mt-2">
+                            <div class="skeleton-button"></div>
+                        </div>
+                    </div>
+                    
                     <div class="editable-section @(isEditMode ? "visible" : "hidden")">
                         <div class="@(isMarkdownReady ? "markdown-editor-visible" : "markdown-editor-hidden")">
                             <MarkdownEditor 
