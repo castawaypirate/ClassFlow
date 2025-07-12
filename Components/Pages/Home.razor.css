@@ -123,36 +123,47 @@
         padding-right: 0.25rem;
         padding-top: 0 !important;
     }
+
     .col-md-8 {
         flex: 0 0 100%;
         max-width: 100%;
         padding: 0;
     }
+
     .card {
         border: none;
         box-shadow: none !important;
         border-radius: 0.5rem;
     }
+
+    .card-body {
+        padding-top: 0 !important;
+    }
+
     /* Input field: slightly smaller font, tighter padding */
     .form-control-lg {
         font-size: 1rem;
         padding: 0.5rem 0.75rem;
     }
+
     /* List item: reduce padding for compactness */
     .list-group-item {
         padding: 0.75rem 0;
     }
+
     /* Entry text: ensure wrapping, slightly smaller */
     .custom-list-item .fw-normal {
         font-size: 0.98rem;
         margin-right: 0.5rem;
         line-height: 1.4;
     }
+
     .entry-text {
         font-size: 0.98rem;
         padding: 0.15rem 0;
         min-height: 1.2rem;
     }
+
     /* Entry content wrapper: stack vertically on mobile */
     .entry-content-wrapper {
         flex-direction: column;
@@ -169,21 +180,25 @@
         margin-top: 0;
         width: 100%;
     }
+
     .date-info small {
         font-size: 0.8rem;
         line-height: 1.2;
         text-align: left;
         width: 100%;
     }
+
     /* Order buttons: default Bootstrap sizing, but add a little margin for touch */
     .order-btns {
         display: flex;
         flex-direction: column;
         align-items: flex-start !important;
     }
+
     .order-btns .order-btn + .order-btn {
         margin-top: 0.2rem;
     }
+
     .custom-list-item .d-flex.justify-content-between.align-items-center {
         align-items: flex-start !important;
     }

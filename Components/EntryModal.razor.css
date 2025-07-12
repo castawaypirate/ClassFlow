@@ -26,7 +26,7 @@
     min-width: 400px;
     max-width: 90%;
     min-height: 400px;
-    max-height: 95vh;
+    max-height: 100vh;
     overflow-y: auto;
     overflow-x: hidden;
     opacity: 0;
@@ -74,6 +74,11 @@
     padding: .25rem .65rem;
 }
 
+.minutes-input-row input:focus {
+    outline: none;
+    box-shadow: none;
+}
+
 .error-message {
     color: #ff0000;
     font-size: 12px;
@@ -108,12 +113,12 @@
     background-color: #27ae60;
     border-color: #27ae60;
     accent-color: #27ae60;
-    box-shadow: 0 0 0 0.2rem #27ae6040;
+    box-shadow: none;
     outline: none;
 }
 
 .form-check-input:focus {
-    box-shadow: 0 0 0 0.2rem #27ae6040;
+    box-shadow: none;
     border-color: #27ae60;
     outline: none;
 }
@@ -541,7 +546,7 @@
     animation: skeleton-loading 1.5s infinite;
     border-radius: 6px;
     height: 38px;
-    width: 80px;
+    width: 55px;
 }
 
 @keyframes skeleton-loading {
@@ -553,16 +558,163 @@
     }
 }
 
-@media (max-width: 767px) {
+@media (min-width: 768px) and (max-width: 1024px) {
   .modal-content {
     min-width: unset;
     width: 95vw;
     max-width: 98vw;
+    max-height: 90vh;
     margin-left: auto;
     margin-right: auto;
     border-radius: 8px;
     padding: 12px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
   }
+
+  .modal-body {
+    flex: 1;
+    overflow-y: auto;
+  }
+
+  .markdown-preview {
+    max-height: none;
+  }
+
+  .editable-section.visible {
+    max-height: 500px;
+  }
+
+  .markdown-editor-visible {
+    display: flex;
+    flex-direction: column;
+    max-height: 400px;
+  }
+
+  .markdown-editor-visible > div:first-child {
+    flex: 1;
+    overflow-y: auto;
+    padding-right: 8px;
+  }
+
+  .markdown-editor-visible > div:last-child {
+    flex-shrink: 0;
+    margin-top: 8px;
+  }
+  .confirm-dialog-box {
+    max-width: 350px;
+    margin: 0 auto;
+    padding: 1.5rem 2rem 1.25rem 2rem;
+  }
+}
+
+@media (max-width: 768px) {
+    .modal-overlay {
+        padding: 1rem !important;
+        box-sizing: border-box !important;
+    }
+    
+    .modal-content {
+        width: 100% !important;
+        max-width: 100% !important;
+        max-height: calc(100vh - 2rem) !important;
+        margin: 0 !important;
+        border-radius: 8px;
+        overflow-y: auto;
+        display: flex;
+        flex-direction: column;
+        box-sizing: border-box !important;
+        padding: 12px 12px 5px 12px !important;
+    }
+
+    .modal-body {
+        flex: 1;
+        overflow-y: auto;
+    }
+
+    .markdown-preview {
+        max-height: none;
+    }
+
+    .editable-section.visible {
+        max-height: 400px;
+        display: flex;
+        flex-direction: column;
+    }
+
+    .markdown-editor-visible {
+        display: flex;
+        flex-direction: column;
+        max-height: 350px;
+    }
+
+    .markdown-editor-visible > div:first-child {
+        flex: 1;
+        overflow-y: auto;
+        padding-right: 8px;
+    }
+
+    .markdown-editor-visible > div:last-child {
+        flex-shrink: 0;
+        margin-top: 8px;
+        padding-bottom: 8px;
+    }
+}
+
+@media screen and (max-width: 480px) {
+    .modal-overlay {
+        padding: 0.75rem !important;
+        box-sizing: border-box !important;
+    }
+    
+    .modal-content {
+        width: 100% !important;
+        min-width: 95vw !important;
+        max-width: 100% !important;
+        max-height: calc(100vh - 1.5rem) !important;
+        margin: 0 !important;
+        border-radius: 8px;
+        overflow-y: auto;
+        display: flex;
+        flex-direction: column;
+        box-sizing: border-box !important;
+        padding: 12px 12px 5px 12px !important;
+    }
+
+    .modal-body {
+        flex: 1;
+        overflow-y: auto;
+    }
+
+    .markdown-preview {
+        max-height: none;
+    }
+
+    .editable-section.visible {
+        max-height: 350px;
+        display: flex;
+        flex-direction: column;
+    }
+
+    .markdown-editor-visible {
+        display: flex;
+        flex-direction: column;
+        max-height: 300px;
+    }
+
+    .markdown-editor-visible > div:first-child {
+        flex: 1;
+        overflow-y: auto;
+        padding-right: 4px;
+    }
+
+    .markdown-editor-visible > div:last-child {
+        flex-shrink: 0;
+        margin-top: 8px;
+        padding-bottom: 8px;
+    }
+
   .input-dialog-box input.form-control {
     min-width: 0;
     width: 100%;
@@ -572,5 +724,10 @@
     min-width: 0;
     width: 95vw;
     box-sizing: border-box;
+  }
+  .confirm-dialog-box {
+    max-width: 300px;
+    margin: 0 auto;
+    padding: 1.25rem 1.5rem 1rem 1.5rem;
   }
 }
