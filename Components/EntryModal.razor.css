@@ -26,7 +26,7 @@
     min-width: 400px;
     max-width: 90%;
     min-height: 400px;
-    max-height: 100vh;
+    max-height: 95vh;
     overflow-y: auto;
     overflow-x: hidden;
     opacity: 0;
@@ -124,18 +124,19 @@
 }
 
 .editable-section {
+    margin-top: 0.2rem;
     transition: opacity 0.3s ease, max-height 0.3s ease;
     overflow: hidden;
     will-change: opacity, max-height;
 }
 
-.editable-section.hidden {
+.editable-section.hide {
     opacity: 0;
     max-height: 0;
     pointer-events: none;
 }
 
-.editable-section.visible {
+.editable-section.show {
     opacity: 1;
     max-height: 500px;
 }
@@ -558,176 +559,19 @@
     }
 }
 
-@media (min-width: 768px) and (max-width: 1024px) {
-  .modal-content {
-    min-width: unset;
-    width: 95vw;
-    max-width: 98vw;
-    max-height: 90vh;
-    margin-left: auto;
-    margin-right: auto;
-    border-radius: 8px;
-    padding: 12px;
-    overflow-y: auto;
-    display: flex;
-    flex-direction: column;
-  }
 
-  .modal-body {
-    flex: 1;
-    overflow-y: auto;
-  }
-
-  .markdown-preview {
-    max-height: none;
-  }
-
-  .editable-section.visible {
-    max-height: 500px;
-  }
-
-  .markdown-editor-visible {
-    display: flex;
-    flex-direction: column;
-    max-height: 400px;
-  }
-
-  .markdown-editor-visible > div:first-child {
-    flex: 1;
-    overflow-y: auto;
-    padding-right: 8px;
-  }
-
-  .markdown-editor-visible > div:last-child {
-    flex-shrink: 0;
-    margin-top: 8px;
-  }
-  .confirm-dialog-box {
-    max-width: 350px;
-    margin: 0 auto;
-    padding: 1.5rem 2rem 1.25rem 2rem;
-  }
+/* Utility classes */
+.hidden {
+    display: none !important;
 }
 
-@media (max-width: 768px) {
-    .modal-overlay {
-        padding: 1rem !important;
-        box-sizing: border-box !important;
-    }
-    
-    .modal-content {
-        width: 100% !important;
-        max-width: 100% !important;
-        max-height: calc(100vh - 2rem) !important;
-        margin: 0 !important;
-        border-radius: 8px;
-        overflow-y: auto;
-        display: flex;
-        flex-direction: column;
-        box-sizing: border-box !important;
-        padding: 12px 12px 5px 12px !important;
-    }
-
-    .modal-body {
-        flex: 1;
-        overflow-y: auto;
-    }
-
-    .markdown-preview {
-        max-height: none;
-    }
-
-    .editable-section.visible {
-        max-height: 400px;
-        display: flex;
-        flex-direction: column;
-    }
-
-    .markdown-editor-visible {
-        display: flex;
-        flex-direction: column;
-        max-height: 350px;
-    }
-
-    .markdown-editor-visible > div:first-child {
-        flex: 1;
-        overflow-y: auto;
-        padding-right: 8px;
-    }
-
-    .markdown-editor-visible > div:last-child {
-        flex-shrink: 0;
-        margin-top: 8px;
-        padding-bottom: 8px;
-    }
+/* Remove button shadows */
+.btn-primary, .btn-secondary, .btn-outline-primary {
+    box-shadow: none !important;
 }
 
-@media screen and (max-width: 480px) {
-    .modal-overlay {
-        padding: 0.75rem !important;
-        box-sizing: border-box !important;
-    }
-    
-    .modal-content {
-        width: 100% !important;
-        min-width: 95vw !important;
-        max-width: 100% !important;
-        max-height: calc(100vh - 1.5rem) !important;
-        margin: 0 !important;
-        border-radius: 8px;
-        overflow-y: auto;
-        display: flex;
-        flex-direction: column;
-        box-sizing: border-box !important;
-        padding: 12px 12px 5px 12px !important;
-    }
-
-    .modal-body {
-        flex: 1;
-        overflow-y: auto;
-    }
-
-    .markdown-preview {
-        max-height: none;
-    }
-
-    .editable-section.visible {
-        max-height: 350px;
-        display: flex;
-        flex-direction: column;
-    }
-
-    .markdown-editor-visible {
-        display: flex;
-        flex-direction: column;
-        max-height: 300px;
-    }
-
-    .markdown-editor-visible > div:first-child {
-        flex: 1;
-        overflow-y: auto;
-        padding-right: 4px;
-    }
-
-    .markdown-editor-visible > div:last-child {
-        flex-shrink: 0;
-        margin-top: 8px;
-        padding-bottom: 8px;
-    }
-
-  .input-dialog-box input.form-control {
-    min-width: 0;
-    width: 100%;
-  }
-  .input-dialog-box {
-    max-width: 95vw;
-    min-width: 0;
-    width: 95vw;
-    box-sizing: border-box;
-  }
-  .confirm-dialog-box {
-    max-width: 300px;
-    margin: 0 auto;
-    padding: 1.25rem 1.5rem 1rem 1.5rem;
-  }
+.btn-primary:hover, .btn-secondary:hover, .btn-outline-primary:hover,
+.btn-primary:focus, .btn-secondary:focus, .btn-outline-primary:focus,
+.btn-primary:active, .btn-secondary:active, .btn-outline-primary:active {
+    box-shadow: none !important;
 }

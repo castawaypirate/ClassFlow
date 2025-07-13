@@ -60,6 +60,7 @@
                                @bind:event="oninput"
                                @onkeyup="HandleKeyPress"
                                @onblur="SaveMinutes"
+                               @onfocus="OnMinutesFocus"
                                style="width:@minutesInputWidth"
                                @ref="minutesInputRef"/>
                         <div>minutes</div>
@@ -100,7 +101,7 @@
                         </div>
                     </div>
                     
-                    <div class="editable-section @(isEditMode ? "visible" : "hidden")">
+                    <div class="editable-section @(isEditMode ? "show" : "hide")">
                         <div class="@(isMarkdownReady ? "markdown-editor-visible" : "markdown-editor-hidden")">
                             <MarkdownEditor 
                                 @ref="markdownEditorRef"
@@ -118,7 +119,7 @@
                         </div>
                     </div>
                     
-                    <div class="editable-section @(!isEditMode ? "visible" : "hidden")">
+                    <div class="editable-section @(!isEditMode ? "show" : "hide")">
                         <div class="@(isMarkdownReady ? "markdown-editor-visible" : "markdown-editor-hidden")">
                             <div class="border rounded p-3 markdown-preview">
                                 @if (string.IsNullOrWhiteSpace(lessonNotes))
@@ -130,9 +131,9 @@
                                     @((MarkupString)markdownHtml)
                                 }
                             </div>
-                            <div class="mt-2">
-                                <button type="button" class="btn btn-outline-primary" @onclick="EnterEditMode">edit</button>
-                            </div>
+                        </div>
+                        <div class="mt-2 @(isMarkdownReady ? "" : "hidden")">
+                            <button type="button" class="btn btn-outline-primary" @onclick="EnterEditMode">edit</button>
                         </div>
                     </div>
                 </div>
@@ -183,6 +184,7 @@
     private ApiService ApiService { get; set; } = default!;
 
     private string minutesInput = "";
+    private string originalMinutesInput = "";
     private string minutesInputWidth => $"calc({Math.Max(2, minutesInput.Length)}ch + 1.5rem)";
     private int progressPercentage;
     private const int MaxMinutes = 120;
@@ -257,6 +259,7 @@
         {
             isOpen = false;
             isMarkdownReady = false;
+            isEditMode = false;
             var entryId = _currentEntryId;
             await Task.Delay(300);
             isAnimating = false;
@@ -339,6 +342,11 @@
         }
     }
 
+    private void OnMinutesFocus()
+    {
+        originalMinutesInput = minutesInput;
+    }
+
     private async Task HandleKeyPress(KeyboardEventArgs e)
     {
         if (e.Key == "Enter")
@@ -347,6 +355,15 @@
         }
         else if (e.Key == "Escape")
         {
+            minutesInput = originalMinutesInput;
+            if (int.TryParse(originalMinutesInput, out int originalMinutes))
+            {
+                UpdateProgress(originalMinutes);
+            }
+            else
+            {
+                progressPercentage = 0;
+            }
             await JS.InvokeVoidAsync("blurElement", minutesInputRef);
             StateHasChanged();
         }
