@@ -621,6 +621,7 @@
         padding: 12px 12px 5px 12px !important;
     }
 
+
     .input-dialog-box input.form-control {
         min-width: 0;
         width: 100%;
@@ -637,5 +638,15 @@
         max-width: 300px;
         margin: 0 auto;
         padding: 1.25rem 1.5rem 1rem 1.5rem;
+    }
+}
+
+@media (max-height: 500px) {
+    .editable-section.show {
+        max-height: 120vh !important;
+    }
+
+    .markdown-editor-visible {
+        max-height: 120vh !important;
     }
 }
