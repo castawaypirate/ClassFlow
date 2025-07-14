@@ -69,44 +69,36 @@
     width: 100%;
 }
 
-/* Tablet Responsive Styles (768px - 1024px) */
 @media (min-width: 768px) and (max-width: 1024px) {
-    /* Increase container width for better tablet utilization */
     .container {
         max-width: 95%;
     }
     
-    /* Make the card take more space on tablets */
     .col-md-8 {
         flex: 0 0 90%;
         max-width: 90%;
     }
     
-    /* Increase input field size for better tablet interaction */
     .form-control-lg {
         font-size: 1.1rem;
         padding: 0.75rem 1rem;
     }
     
-    /* Better spacing for entry content on tablets */
     .custom-list-item .fw-normal {
         margin-right: 1.5rem;
         font-size: 1.05rem;
         line-height: 1.5;
     }
     
-    /* Improve timestamp readability on tablets */
     .date-info small {
         font-size: 0.9rem;
         line-height: 1.4;
     }
     
-    /* Better list item padding for tablet interaction */
     .list-group-item {
         padding: 1rem 0;
     }
     
-    /* Improve entry text interaction area */
     .entry-text {
         padding: 0.25rem 0;
         min-height: 1.5rem;
@@ -114,9 +106,7 @@
     }
 }
 
-/* Mobile Responsive Styles (≤ 767px) */
 @media (max-width: 767px) {
-    /* Use nearly full width for container and card */
     .container {
         max-width: 98%;
         padding-left: 0.25rem;
@@ -140,18 +130,15 @@
         padding-top: 0 !important;
     }
 
-    /* Input field: slightly smaller font, tighter padding */
     .form-control-lg {
         font-size: 1rem;
         padding: 0.5rem 0.75rem;
     }
 
-    /* List item: reduce padding for compactness */
     .list-group-item {
         padding: 0.75rem 0;
     }
 
-    /* Entry text: ensure wrapping, slightly smaller */
     .custom-list-item .fw-normal {
         font-size: 0.98rem;
         margin-right: 0.5rem;
@@ -164,14 +151,12 @@
         min-height: 1.2rem;
     }
 
-    /* Entry content wrapper: stack vertically on mobile */
     .entry-content-wrapper {
         flex-direction: column;
         align-items: flex-start;
         gap: 0.5rem;
     }
     
-    /* Timestamps: stack and shrink font */
     .date-info {
         flex-direction: column;
         align-items: flex-start;
@@ -188,7 +173,6 @@
         width: 100%;
     }
 
-    /* Order buttons: default Bootstrap sizing, but add a little margin for touch */
     .order-btns {
         display: flex;
         flex-direction: column;
