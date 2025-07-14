@@ -21,11 +21,11 @@
 
 .modal-content {
     background: white;
-    padding: 20px;
+    padding: 20px 20px 5px 20px;
     border-radius: 8px;
     min-width: 400px;
     max-width: 90%;
-    min-height: 400px;
+    min-height: 40vh;
     max-height: 95vh;
     overflow-y: auto;
     overflow-x: hidden;
@@ -131,6 +131,7 @@
 }
 
 .editable-section.hide {
+    margin: 0 !important;
     opacity: 0;
     max-height: 0;
     pointer-events: none;
@@ -138,7 +139,7 @@
 
 .editable-section.show {
     opacity: 1;
-    max-height: 500px;
+    max-height: 65vh;
 }
 
 .esc-close-btn {
@@ -269,11 +270,13 @@
     vertical-align: middle;
     pointer-events: none;
 }
+
 .paid-emoji.visible {
     opacity: 1;
     transform: translateY(0);
     transition: none;
 }
+
 .paid-emoji.fade-out {
     opacity: 0;
     transform: translateY(-20px);
@@ -338,6 +341,7 @@
     line-height: 1;
     flex-shrink: 0;
 }
+
 .add-subject-btn:hover, .add-subject-btn:focus {
     background: #f5f5f5;
     border-color: #555;
@@ -445,6 +449,7 @@
         margin-left 0.3s cubic-bezier(0.4, 0, 0.2, 1),
         transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
+
 .subjects-label-container:hover .add-subject-btn.show-on-hover,
 .subjects-label-container:focus-within .add-subject-btn.show-on-hover {
     opacity: 1;
@@ -455,17 +460,6 @@
     padding: 0;
     overflow: visible;
     transform: scale(1);
-}
-@media (max-width: 1024px) {
-    .add-subject-btn.show-on-hover {
-      opacity: 1;
-      width: 18px;
-      min-width: 18px;
-      pointer-events: auto;
-      padding: 0;
-      overflow: visible;
-      transform: scale(1);
-    }
 }
 
 .markdown-editor-hidden {
@@ -479,41 +473,59 @@
     transform: translateY(-15px) scale(0.98);
     border: none;
     box-shadow: none;
+    transition: 
+        max-height 0.7s cubic-bezier(0.4, 0, 0.2, 1),
+        opacity 0.5s cubic-bezier(0.4, 0, 0.2, 1),
+        transform 0.6s cubic-bezier(0.4, 0, 0.2, 1),
+        margin 0.5s cubic-bezier(0.4, 0, 0.2, 1),
+        padding 0.5s cubic-bezier(0.4, 0, 0.2, 1),
+        border 0.3s ease,
+        box-shadow 0.3s ease;
 }
 
 .markdown-editor-visible {
-    max-height: 600px;
+    max-height: 60vh;
     opacity: 1;
     margin-top: inherit;
     margin-bottom: inherit;
     padding-top: inherit;
     padding-bottom: inherit;
     transform: translateY(0) scale(1);
-    transition: 
-        max-height 0.6s cubic-bezier(0.25, 0.46, 0.45, 0.94),
-        opacity 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94) 0.1s,
-        transform 0.5s cubic-bezier(0.25, 0.46, 0.45, 0.94) 0.05s,
-        margin 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94) 0.1s,
-        padding 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94) 0.1s,
-        border 0.3s ease 0.15s,
-        box-shadow 0.3s ease 0.2s;
+    transition:
+        max-height 0.7s cubic-bezier(0.4, 0, 0.2, 1) 0.2s,
+        opacity 0.5s cubic-bezier(0.4, 0, 0.2, 1) 0.15s,
+        transform 0.6s cubic-bezier(0.4, 0, 0.2, 1) 0.15s,
+        margin 0.5s cubic-bezier(0.4, 0, 0.2, 1) 0.15s,
+        padding 0.5s cubic-bezier(0.4, 0, 0.2, 1) 0.15s,
+        border 0.3s ease 0.2s,
+        box-shadow 0.3s ease 0.25s;
 }
 
 .markdown-skeleton {
     opacity: 1;
     transform: translateY(0);
+    max-height: 65vh;
+    margin-top: 0.2rem;
     transition: 
-        opacity 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94),
-        transform 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+        opacity 0.7s cubic-bezier(0.4, 0, 0.2, 1),
+        transform 0.7s cubic-bezier(0.4, 0, 0.2, 1),
+        max-height 0.7s cubic-bezier(0.4, 0, 0.2, 1),
+        margin 0.7s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .markdown-skeleton.hidden {
     opacity: 0;
-    transform: translateY(-10px);
-    height: 0;
+    transform: translateY(-12px);
+    max-height: 0;
     margin: 0;
     padding: 0;
     overflow: hidden;
+    margin-top: 0 !important;
+    transition: 
+        opacity 0.7s cubic-bezier(0.4, 0, 0.2, 1),
+        transform 0.7s cubic-bezier(0.4, 0, 0.2, 1),
+        max-height 0.7s cubic-bezier(0.4, 0, 0.2, 1),
+        margin 0.7s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .skeleton-line {
@@ -559,13 +571,12 @@
     }
 }
 
-
-/* Utility classes */
-.hidden {
-    display: none !important;
+.markdown-editor-buttons {
+    margin-top: 0.5rem;
+    margin-bottom: 0.5rem;
 }
 
-/* Remove button shadows */
+
 .btn-primary, .btn-secondary, .btn-outline-primary {
     box-shadow: none !important;
 }
@@ -574,4 +585,16 @@
 .btn-primary:focus, .btn-secondary:focus, .btn-outline-primary:focus,
 .btn-primary:active, .btn-secondary:active, .btn-outline-primary:active {
     box-shadow: none !important;
+}
+
+@media (max-width: 1024px) {
+    .add-subject-btn.show-on-hover {
+      opacity: 1;
+      width: 18px;
+      min-width: 18px;
+      pointer-events: auto;
+      padding: 0;
+      overflow: visible;
+      transform: scale(1);
+    }
 }

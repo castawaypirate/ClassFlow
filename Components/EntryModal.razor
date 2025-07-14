@@ -112,10 +112,10 @@
                                 CustomImageUpload="Upload"
                                 MinHeight="150px"
                             />
-                        </div>
-                        <div>
-                            <button type="button" class="btn btn-primary me-2" @onclick="SaveAndExitEdit">save</button>
-                            <button type="button" class="btn btn-secondary" @onclick="CancelEdit">cancel</button>
+                            <div class="markdown-editor-buttons">
+                                <button type="button" class="btn btn-primary me-2" @onclick="SaveAndExitEdit">save</button>
+                                <button type="button" class="btn btn-secondary" @onclick="CancelEdit">cancel</button>
+                            </div>
                         </div>
                     </div>
                     
@@ -131,9 +131,9 @@
                                     @((MarkupString)markdownHtml)
                                 }
                             </div>
-                        </div>
-                        <div class="mt-2 @(isMarkdownReady ? "" : "hidden")">
-                            <button type="button" class="btn btn-outline-primary" @onclick="EnterEditMode">edit</button>
+                            <div class="markdown-editor-buttons">
+                                <button type="button" class="btn btn-outline-primary" @onclick="EnterEditMode">edit</button>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -514,6 +514,11 @@
         if (escHandledByInput)
         {
             escHandledByInput = false;
+            return;
+        }
+        if (isEditMode)
+        {
+            await CancelEdit();
             return;
         }
         if (showAddSubjectDialog)
