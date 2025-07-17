@@ -129,7 +129,7 @@
 
 .editable-section {
     margin-top: 0.2rem;
-    transition: opacity 0.3s ease, max-height 0.3s ease;
+    transition: opacity 0.5s cubic-bezier(0.4, 0, 0.2, 1), max-height 0.7s cubic-bezier(0.4, 0, 0.2, 1);
     overflow: hidden;
     will-change: opacity, max-height;
 }
@@ -498,39 +498,37 @@
     padding-bottom: inherit;
     transform: translateY(0) scale(1);
     transition:
-        max-height 0.7s cubic-bezier(0.4, 0, 0.2, 1) 0.2s,
-        opacity 0.5s cubic-bezier(0.4, 0, 0.2, 1) 0.15s,
-        transform 0.6s cubic-bezier(0.4, 0, 0.2, 1) 0.15s,
-        margin 0.5s cubic-bezier(0.4, 0, 0.2, 1) 0.15s,
-        padding 0.5s cubic-bezier(0.4, 0, 0.2, 1) 0.15s,
-        border 0.3s ease 0.2s,
-        box-shadow 0.3s ease 0.25s;
+        max-height 0.6s cubic-bezier(0.4, 0, 0.2, 1) 0.1s,
+        opacity 0.5s cubic-bezier(0.4, 0, 0.2, 1) 0.1s,
+        transform 0.5s cubic-bezier(0.4, 0, 0.2, 1) 0.1s,
+        margin 0.5s cubic-bezier(0.4, 0, 0.2, 1) 0.1s,
+        padding 0.5s cubic-bezier(0.4, 0, 0.2, 1) 0.1s,
+        border 0.3s ease 0.15s,
+        box-shadow 0.3s ease 0.2s;
+}
+
+.markdown-transition-wrapper {
+    position: relative;
+    min-height: 230px;
+    transition: min-height 0.3s ease;
 }
 
 .markdown-skeleton {
     opacity: 1;
     transform: translateY(0);
-    max-height: 65vh;
     margin-top: 0.2rem;
     transition: 
-        opacity 0.7s cubic-bezier(0.4, 0, 0.2, 1),
-        transform 0.7s cubic-bezier(0.4, 0, 0.2, 1),
-        max-height 0.7s cubic-bezier(0.4, 0, 0.2, 1),
-        margin 0.7s cubic-bezier(0.4, 0, 0.2, 1);
+        opacity 0.5s cubic-bezier(0.4, 0, 0.2, 1),
+        transform 0.5s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .markdown-skeleton.hidden {
     opacity: 0;
     transform: translateY(-12px);
-    max-height: 0;
-    margin: 0;
-    padding: 0;
-    overflow: hidden;
+    display: none;
     transition:
-        opacity 0.7s cubic-bezier(0.4, 0, 0.2, 1),
-        transform 0.7s cubic-bezier(0.4, 0, 0.2, 1),
-        max-height 0.7s cubic-bezier(0.4, 0, 0.2, 1),
-        margin 0.7s cubic-bezier(0.4, 0, 0.2, 1);
+        opacity 0.5s cubic-bezier(0.4, 0, 0.2, 1) 0.3s,
+        transform 0.5s cubic-bezier(0.4, 0, 0.2, 1) 0.3s;
 }
 
 .skeleton-line {
@@ -538,8 +536,8 @@
     background-size: 200% 100%;
     animation: skeleton-loading 1.5s infinite;
     border-radius: 4px;
-    height: 16px;
-    margin-bottom: 8px;
+    height: 18px;
+    margin-bottom: 10px;
 }
 
 .skeleton-line:last-child {
@@ -565,6 +563,7 @@
     border-radius: 6px;
     height: 38px;
     width: 55px;
+    margin-top: 8px;
 }
 
 @keyframes skeleton-loading {

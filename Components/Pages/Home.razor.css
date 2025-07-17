@@ -39,6 +39,8 @@
 
 .order-btn:disabled {
     opacity: 0.3;
+    pointer-events: auto;
+    cursor: default !important;
 }
 
 .order-btn:focus {
