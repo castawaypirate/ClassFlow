@@ -253,11 +253,17 @@
         else if (!IsVisible && isOpen)
         {
             isOpen = false;
-            isMarkdownReady = false;
-            isEditMode = false;
             var entryId = _currentEntryId;
             await Task.Delay(300);
+            isMarkdownReady = false;
+            isEditMode = false;
             isAnimating = false;
+            
+            // Hide all popups when modal closes
+            showConfirmDialog = false;
+            showAddSubjectDialog = false;
+            selectedSubjectIndex = null;
+            
             Log.Information("EntryModal closed for entry: {EntryId}", entryId);
         }
     }
@@ -500,11 +506,6 @@
     [JSInvokable]
     public async Task OnEscPressed()
     {
-        if (isEditMode)
-        {
-            await CancelEdit();
-            return;
-        }
         if (showAddSubjectDialog)
         {
             showAddSubjectDialog = false;

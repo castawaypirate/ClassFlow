@@ -30,7 +30,7 @@
     overflow-y: auto;
     overflow-x: hidden;
     opacity: 0;
-    transform: scale(0.96) translateY(30px);
+    transform: scale(0.92) translateY(20px);
     transition: opacity 0.3s cubic-bezier(0.4, 0, 0.2, 1), transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
@@ -135,6 +135,7 @@
 }
 
 .editable-section.hide {
+    /*display: none;*/
     margin: 0 !important;
     opacity: 0;
     max-height: 0;
