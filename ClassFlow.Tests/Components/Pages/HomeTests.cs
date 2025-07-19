@@ -130,7 +130,7 @@ public class HomeTests : TestContext, IDisposable
     }
 
     [Fact]
-    public async Task EntryOrder()
+    public async Task OrderEntry()
     {
         // Arrange
         var cut = RenderComponent<Home>();
@@ -223,6 +223,111 @@ public class HomeTests : TestContext, IDisposable
         Assert.NotNull(firstEntryAfterSecondMove);
         Assert.NotNull(secondEntryAfterSecondMove);
         Assert.True(secondEntryAfterSecondMove.Order > firstEntryAfterSecondMove.Order);
+    }
+
+    [Fact]
+    public async Task EscapeEditEntry()
+    {
+        // Arrange
+        var cut = RenderComponent<Home>();
+        var originalContent = "Entry to Edit";
+
+        // Act - Add an entry through the input field
+        var input = cut.Find("input[data-testid='new-entry-input']");
+        await input.InputAsync(new ChangeEventArgs { Value = originalContent });
+        await input.KeyUpAsync(new KeyboardEventArgs { Key = "Enter" });
+
+        // Get entry ID from database
+        var entriesBeforeEdit = await _dbContext.Entries.ToListAsync();
+        var entryBeforeEdit = entriesBeforeEdit.FirstOrDefault(e => e.Content == originalContent);
+        Assert.NotNull(entryBeforeEdit);
+
+        // Find the entry using its ID and click on its text to edit
+        var listItem = cut.Find($"li[data-testid=\"entry-{entryBeforeEdit.Id}\"]");
+        var entryText = listItem.QuerySelector("span.entry-text");
+        Assert.NotNull(entryText);
+        await entryText.ClickAsync(new MouseEventArgs());
+
+        // Wait a bit for the UI to update to edit mode
+        await Task.Delay(100);
+
+        // Assert - Verify we're in edit mode (input field should be present)
+        var editInput = listItem.QuerySelector("input");
+        Assert.NotNull(editInput);
+
+        // Act - Try to edit it by changing the content, then press Escape
+        await editInput.InputAsync(new ChangeEventArgs { Value = "Modified Content" });
+        await editInput.TriggerEventAsync("onkeyup", new KeyboardEventArgs { Key = "Escape" });
+
+        // Assert - Check UI: entry should be back to li element (not input mode)
+        var entryTextAfterEscape = listItem.QuerySelector("span.entry-text");
+        Assert.NotNull(entryTextAfterEscape);
+        
+        // Assert - Check that the text didn't change (still original content)
+        Assert.Equal(originalContent, entryTextAfterEscape.TextContent.Trim());
+
+        // Assert - Check that input field is gone (no longer in edit mode)
+        var editInputAfterEscape = listItem.QuerySelector("input");
+        Assert.Null(editInputAfterEscape);
+
+        // Assert - Check Database: entry content should remain unchanged
+        var entryFromDb = await _dbContext.Entries.FindAsync(entryBeforeEdit.Id);
+        Assert.NotNull(entryFromDb);
+        Assert.Equal(originalContent, entryFromDb.Content);
+    }
+
+    [Fact]
+    public async Task BlurEditEntry()
+    {
+        // Arrange
+        var cut = RenderComponent<Home>();
+        var originalContent = "Entry to Edit";
+        var updatedContent = "Updated via Blur";
+
+        // Act - Add an entry through the input field
+        var input = cut.Find("input[data-testid='new-entry-input']");
+        await input.InputAsync(new ChangeEventArgs { Value = originalContent });
+        await input.KeyUpAsync(new KeyboardEventArgs { Key = "Enter" });
+
+        // Get entry ID from database
+        var entriesBeforeEdit = await _dbContext.Entries.ToListAsync();
+        var entryBeforeEdit = entriesBeforeEdit.FirstOrDefault(e => e.Content == originalContent);
+        Assert.NotNull(entryBeforeEdit);
+        var now = entryBeforeEdit.UpdatedAt;
+
+        // Find the entry using its ID and click on its text to edit
+        var listItem = cut.Find($"li[data-testid=\"entry-{entryBeforeEdit.Id}\"]");
+        var entryText = listItem.QuerySelector("span.entry-text");
+        Assert.NotNull(entryText);
+        await entryText.ClickAsync(new MouseEventArgs());
+
+        // Wait a bit for the UI to update to edit mode
+        await Task.Delay(100);
+
+        // Assert - Verify we're in edit mode (input field should be present)
+        var editInput = listItem.QuerySelector("input");
+        Assert.NotNull(editInput);
+
+        // Act - Edit the content and trigger blur by clicking away
+        await editInput.InputAsync(new ChangeEventArgs { Value = updatedContent });
+        await editInput.TriggerEventAsync("onblur", new FocusEventArgs());
+
+        // Assert - Check UI: entry should be back to li element (not input mode)
+        var entryTextAfterBlur = listItem.QuerySelector("span.entry-text");
+        Assert.NotNull(entryTextAfterBlur);
+        
+        // Assert - Check that the text has changed to the updated content
+        Assert.Equal(updatedContent, entryTextAfterBlur.TextContent.Trim());
+
+        // Assert - Check that input field is gone (no longer in edit mode)
+        var editInputAfterBlur = listItem.QuerySelector("input");
+        Assert.Null(editInputAfterBlur);
+
+        // Assert - Check Database: entry content should be updated
+        var entryFromDb = await _dbContext.Entries.FindAsync(entryBeforeEdit.Id);
+        Assert.NotNull(entryFromDb);
+        Assert.Equal(updatedContent, entryFromDb.Content);
+        Assert.True(entryFromDb.UpdatedAt > now);
     }
 
     [Fact]
