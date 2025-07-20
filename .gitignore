@@ -55,3 +55,7 @@ bld/
 /packages/
 riderModule.iml
 /_ReSharper.Caches/
+
+
+wwwroot/uploads
+cache
