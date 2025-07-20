@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Configuration;
 using Xunit.Abstractions;
 using ClassFlow.Infrastructure.Data;
 
@@ -31,12 +32,22 @@ public class HomeTests : TestContext, IDisposable
         Services.AddScoped<AppDbContext>(_ => _dbContext);
         Services.AddScoped<ApiService, FakeApiService>();
         
-        // Configure JSInterop for MarkdownEditor
-        JSInterop.SetupVoid("initialize", _ => true);
-        JSInterop.SetupVoid("addEscListener", _ => true);
-        JSInterop.SetupVoid("removeEscListener", _ => true);
-        JSInterop.SetupVoid("blurElement", _ => true);
-        JSInterop.SetupVoid("scrollSubjectIntoView", _ => true);
+        // Register configuration for EntryModal - Load from actual appsettings.json
+        var configuration = new ConfigurationBuilder()
+            .SetBasePath(Directory.GetCurrentDirectory())
+            .AddJsonFile("appsettings.json", optional: false)
+            .AddJsonFile("appsettings.Development.json", optional: true)
+            .Build();
+        Services.AddSingleton<IConfiguration>(configuration);
+        
+        // Configure JSInterop for EntryModal - Mock all JS calls to return immediately
+        JSInterop.Mode = JSRuntimeMode.Loose; // Allow any JS call without explicit setup
+        JSInterop.SetupVoid("initialize");
+        JSInterop.SetupVoid("addEscListener");
+        JSInterop.SetupVoid("removeEscListener");
+        JSInterop.SetupVoid("blurElement");
+        JSInterop.SetupVoid("scrollSubjectIntoView");
+        JSInterop.SetupVoid("console.log");
         
         // Ensure database is created
         _dbContext.Database.EnsureCreated();

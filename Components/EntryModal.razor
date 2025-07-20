@@ -3,6 +3,7 @@
 @using PSC.Blazor.Components.MarkdownEditor.Models
 @inject IJSRuntime JS
 @inject AppDbContext DbContext
+@inject IConfiguration Configuration
 @using Serilog
 
 @if (IsVisible || isAnimating)
@@ -187,7 +188,7 @@
     private string originalMinutesInput = "";
     private string minutesInputWidth => $"calc({Math.Max(2, minutesInput.Length)}ch + 1.5rem)";
     private int progressPercentage;
-    private const int MaxMinutes = 120;
+    private int MaxMinutes => Configuration.GetValue<int>("ApiSettings:MaxMinutes");
     private bool showError = false;
     private ElementReference minutesInputRef;
     private ElementReference modalContentRef;
@@ -513,7 +514,6 @@
         }
         else
         {
-            await JS.InvokeVoidAsync("console.log", "[DEBUG] OnEscPressed: Closing modal");
             await OnClose.InvokeAsync();
         }
     }
