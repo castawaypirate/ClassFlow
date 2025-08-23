@@ -1,15 +1,23 @@
-version: '3.8'
-
 services:
-  ClassFlow:
-    build:
-      context: .
-      dockerfile: Dockerfile
+  classflow:
+    image: castawaypirate/classflow:latest
+    container_name: classflow
     ports:
-      - "8080:80"
+      - "5000:5000"
     volumes:
-      - ./Database:/app/Database
+      - ./classflow-data/database:/app/Database
+      - ./classflow-data/logs:/app/Logs
+      - ./classflow-data/uploads:/app/wwwroot/uploads
     environment:
       - ASPNETCORE_ENVIRONMENT=Production
+      - ASPNETCORE_URLS=http://+:5000
       - ConnectionStrings__DefaultConnection=Data Source=/app/Database/ClassFlow.db
-    restart: unless-stopped 
+      - ApiSettings__BaseAddress=http://localhost:5000/
+      - ApiSettings__MaxMinutes=120
+    restart: unless-stopped
+    networks:
+      - classflow-network
+
+networks:
+  classflow-network:
+    driver: bridge 
