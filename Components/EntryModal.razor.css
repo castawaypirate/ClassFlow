@@ -640,6 +640,28 @@
     }
 }
 
+.timer-button {
+    height: 2rem;
+    border: 1px solid #888;
+    border-radius: 0.3rem;
+    background: none;
+    box-sizing: border-box;
+    display: inline-block;
+    padding: 0.3rem 0.7rem;
+    line-height: 1.4rem;
+    font-size: 1rem;
+    color: #333;
+    vertical-align: middle;
+    text-align: center;
+    cursor: pointer;
+    transition: background-color 0.2s, border-color 0.2s;
+}
+
+.timer-button:hover {
+    background-color: #f5f5f5;
+    border-color: #555;
+}
+
 @media (max-height: 500px) {
     .editable-section.show {
         max-height: 120vh !important;

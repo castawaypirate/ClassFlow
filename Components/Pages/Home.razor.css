@@ -71,6 +71,20 @@
     width: 100%;
 }
 
+.progress-and-dates {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+}
+
+.circular-progress-container {
+    flex-shrink: 0;
+}
+
+.circular-progress {
+    display: block;
+}
+
 @media (min-width: 768px) and (max-width: 1024px) {
     .container {
         max-width: 95%;
@@ -157,6 +171,12 @@
         flex-direction: column;
         align-items: flex-start;
         gap: 0.5rem;
+    }
+    
+    .progress-and-dates {
+        flex-direction: row;
+        justify-content: space-between;
+        width: 100%;
     }
     
     .date-info {
