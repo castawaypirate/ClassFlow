@@ -4,6 +4,7 @@
 @inject IJSRuntime JS
 @inject AppDbContext DbContext
 @inject IConfiguration Configuration
+@inject NavigationManager Navigation
 @using Serilog
 
 @if (IsVisible || isAnimating)
@@ -65,7 +66,7 @@
                                style="width:@minutesInputWidth"
                                @ref="minutesInputRef"/>
                         <div>minutes</div>
-                        <button class="timer-button">timer</button>
+                        <i class="bi bi-clock timer-icon" @onclick="NavigateToTimer"></i>
                     </div>
                     <div class="error-message mt-1" style="opacity: @(showError ? "1" : "0")">we need a number dummie</div>
                     <div class="progress mt-2">
@@ -708,5 +709,10 @@
             
             StateHasChanged();
         }
+    }
+
+    private void NavigateToTimer()
+    {
+        Navigation.NavigateTo("/timer");
     }
 }
