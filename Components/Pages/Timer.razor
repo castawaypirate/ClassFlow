@@ -1,0 +1,114 @@
+@page "/timer"
+@using global::ClassFlow.Models
+@inject NavigationManager Navigation
+@rendermode InteractiveServer
+
+<div class="timer-page">
+    <div class="container">
+        <div class="row justify-content-center">
+            <div class="col-md-6">
+                <div class="timer-card">
+                    <h1 class="text-center mb-4">Timer</h1>
+                    
+                    <div class="timer-display">
+                        <div class="time-display">
+                            @timeDisplay
+                        </div>
+                    </div>
+                    
+                    <div class="timer-controls d-flex justify-content-center gap-3 mt-4">
+                        <button class="btn btn-success" @onclick="StartTimer" disabled="@isRunning">
+                            <i class="bi bi-play-fill"></i> Start
+                        </button>
+                        <button class="btn btn-warning" @onclick="PauseTimer" disabled="@(!isRunning)">
+                            <i class="bi bi-pause-fill"></i> Pause
+                        </button>
+                        <button class="btn btn-danger" @onclick="ResetTimer">
+                            <i class="bi bi-stop-fill"></i> Reset
+                        </button>
+                    </div>
+                    
+                    <div class="timer-info mt-4">
+                        <div class="text-center">
+                            <small class="text-muted">Total time: @totalMinutes minutes</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private bool isRunning = false;
+    private DateTime startTime;
+    private TimeSpan elapsedTime = TimeSpan.Zero;
+    private TimeSpan pausedTime = TimeSpan.Zero;
+    private string timeDisplay = "00:00:00";
+    private int totalMinutes = 0;
+    private System.Threading.Timer? timer;
+
+    protected override void OnInitialized()
+    {
+        UpdateDisplay();
+    }
+
+    private void StartTimer()
+    {
+        if (!isRunning)
+        {
+            isRunning = true;
+            startTime = DateTime.Now - pausedTime;
+            
+            timer = new System.Threading.Timer(async _ =>
+            {
+                await InvokeAsync(() =>
+                {
+                    UpdateElapsedTime();
+                    StateHasChanged();
+                });
+            }, null, TimeSpan.Zero, TimeSpan.FromSeconds(1));
+        }
+    }
+
+    private void PauseTimer()
+    {
+        if (isRunning)
+        {
+            isRunning = false;
+            timer?.Dispose();
+            pausedTime = elapsedTime;
+        }
+    }
+
+    private void ResetTimer()
+    {
+        isRunning = false;
+        timer?.Dispose();
+        elapsedTime = TimeSpan.Zero;
+        pausedTime = TimeSpan.Zero;
+        totalMinutes = 0;
+        UpdateDisplay();
+    }
+
+    private void UpdateElapsedTime()
+    {
+        if (isRunning)
+        {
+            elapsedTime = DateTime.Now - startTime;
+            totalMinutes = (int)elapsedTime.TotalMinutes;
+            UpdateDisplay();
+        }
+    }
+
+    private void UpdateDisplay()
+    {
+        var displayTime = isRunning ? elapsedTime : pausedTime;
+        timeDisplay = $"{(int)displayTime.TotalHours:D2}:{displayTime.Minutes:D2}:{displayTime.Seconds:D2}";
+    }
+
+    public void Dispose()
+    {
+        timer?.Dispose();
+    }
+}
