@@ -1,78 +1,110 @@
 .timer-page {
-    padding: 2rem 0;
-    min-height: 80vh;
+    min-height: 100vh;
     display: flex;
-    align-items: center;
+    flex-direction: column;
+    background-color: #f8f9fa;
 }
 
-.timer-card {
+.timer-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 1rem 1.5rem;
+}
+
+.header-btn {
+    width: 40px;
+    height: 40px;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.2rem;
+    color: #333;
+    transition: background-color 0.2s ease;
+}
+
+.header-btn:hover {
+    background-color: #f0f0f0;
+}
+
+.timer-container {
+    flex: 1;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    padding: 2rem;
+}
+
+.timer-content {
     background: white;
     border-radius: 16px;
     padding: 2rem;
     box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
     border: 1px solid #e0e0e0;
-}
-
-.timer-display {
-    text-align: center;
-    padding: 2rem 0;
-    background: linear-gradient(135deg, #f8f9fa, #ffffff);
-    border-radius: 12px;
-    border: 2px solid #e9ecef;
-    margin: 1rem 0;
+    max-width: 400px;
+    width: 100%;
 }
 
 .time-display {
     font-size: 3.5rem;
     font-weight: bold;
-    font-family: 'Courier New', monospace;
     color: #333;
     text-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+    text-align: center;
+    margin-bottom: 2rem;
 }
 
-.timer-controls .btn {
-    padding: 0.75rem 1.5rem;
-    font-weight: 600;
-    border-radius: 8px;
+.timer-controls {
+    display: flex;
+    justify-content: center;
+    gap: 1.5rem;
+}
+
+.timer-btn {
+    width: 60px;
+    height: 60px;
+    border: 2px solid #333;
+    background: transparent;
+    border-radius: 50%;
+    cursor: pointer;
     transition: all 0.3s ease;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
-}
-
-.timer-controls .btn:hover:not(:disabled) {
-    transform: translateY(-2px);
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
-}
-
-.timer-controls .btn:disabled {
-    opacity: 0.6;
-    cursor: not-allowed;
-}
-
-.timer-controls .btn-success {
-    background: linear-gradient(135deg, #28a745, #34ce57);
-    border: none;
-}
-
-.timer-controls .btn-warning {
-    background: linear-gradient(135deg, #ffc107, #ffcd39);
-    border: none;
+    font-size: 1.5rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
     color: #333;
 }
 
-.timer-controls .btn-danger {
-    background: linear-gradient(135deg, #dc3545, #e55565);
-    border: none;
+.timer-btn:hover:not(:disabled) {
+    background-color: #333;
+    color: white;
+    transform: translateY(-2px);
 }
 
-.timer-info {
-    text-align: center;
-    padding-top: 1rem;
-    border-top: 1px solid #e9ecef;
+.timer-btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+    transform: none;
+    border-color: #ccc;
+    color: #ccc;
+}
+
+.timer-btn:disabled:hover {
+    background: transparent;
+    color: #ccc;
 }
 
 @media (max-width: 768px) {
-    .timer-card {
-        margin: 1rem;
+    .timer-container {
+        padding: 1rem;
+    }
+    
+    .timer-content {
+        margin: 0;
         padding: 1.5rem;
     }
     
@@ -81,11 +113,12 @@
     }
     
     .timer-controls {
-        flex-direction: column;
-        gap: 0.75rem !important;
+        gap: 1rem;
     }
     
-    .timer-controls .btn {
-        width: 100%;
+    .timer-btn {
+        width: 50px;
+        height: 50px;
+        font-size: 1.2rem;
     }
 }

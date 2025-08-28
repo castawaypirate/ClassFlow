@@ -1,39 +1,35 @@
 @page "/timer"
 @using global::ClassFlow.Models
 @inject NavigationManager Navigation
+@inject IJSRuntime JS
 @rendermode InteractiveServer
 
 <div class="timer-page">
-    <div class="container">
-        <div class="row justify-content-center">
-            <div class="col-md-6">
-                <div class="timer-card">
-                    <h1 class="text-center mb-4">Timer</h1>
-                    
-                    <div class="timer-display">
-                        <div class="time-display">
-                            @timeDisplay
-                        </div>
-                    </div>
-                    
-                    <div class="timer-controls d-flex justify-content-center gap-3 mt-4">
-                        <button class="btn btn-success" @onclick="StartTimer" disabled="@isRunning">
-                            <i class="bi bi-play-fill"></i> Start
-                        </button>
-                        <button class="btn btn-warning" @onclick="PauseTimer" disabled="@(!isRunning)">
-                            <i class="bi bi-pause-fill"></i> Pause
-                        </button>
-                        <button class="btn btn-danger" @onclick="ResetTimer">
-                            <i class="bi bi-stop-fill"></i> Reset
-                        </button>
-                    </div>
-                    
-                    <div class="timer-info mt-4">
-                        <div class="text-center">
-                            <small class="text-muted">Total time: @totalMinutes minutes</small>
-                        </div>
-                    </div>
-                </div>
+    <div class="timer-header">
+        <button class="header-btn back-btn" @onclick="GoBack">
+            <i class="bi bi-arrow-left"></i>
+        </button>
+        <button class="header-btn check-btn">
+            <i class="bi bi-check"></i>
+        </button>
+    </div>
+    
+    <div class="timer-container">
+        <div class="timer-content">
+            <div class="time-display">
+                @timeDisplay
+            </div>
+
+            <div class="timer-controls">
+                <button class="timer-btn play-btn" @onclick="StartTimer" disabled="@isRunning">
+                    <i class="bi bi-play-fill"></i>
+                </button>
+                <button class="timer-btn pause-btn" @onclick="PauseTimer" disabled="@(!isRunning)">
+                    <i class="bi bi-pause-fill"></i>
+                </button>
+                <button class="timer-btn reset-btn" @onclick="ResetTimer">
+                    <i class="bi bi-stop-fill"></i>
+                </button>
             </div>
         </div>
     </div>
@@ -45,7 +41,6 @@
     private TimeSpan elapsedTime = TimeSpan.Zero;
     private TimeSpan pausedTime = TimeSpan.Zero;
     private string timeDisplay = "00:00:00";
-    private int totalMinutes = 0;
     private System.Threading.Timer? timer;
 
     protected override void OnInitialized()
@@ -87,7 +82,6 @@
         timer?.Dispose();
         elapsedTime = TimeSpan.Zero;
         pausedTime = TimeSpan.Zero;
-        totalMinutes = 0;
         UpdateDisplay();
     }
 
@@ -96,15 +90,26 @@
         if (isRunning)
         {
             elapsedTime = DateTime.Now - startTime;
-            totalMinutes = (int)elapsedTime.TotalMinutes;
             UpdateDisplay();
         }
     }
 
-    private void UpdateDisplay()
+    private async void UpdateDisplay()
     {
         var displayTime = isRunning ? elapsedTime : pausedTime;
         timeDisplay = $"{(int)displayTime.TotalHours:D2}:{displayTime.Minutes:D2}:{displayTime.Seconds:D2}";
+        await UpdatePageTitle();
+    }
+
+    private async Task UpdatePageTitle()
+    {
+        var title = $"{timeDisplay}";
+        await JS.InvokeVoidAsync("eval", $"document.title = '{title}'");
+    }
+
+    private void GoBack()
+    {
+        Navigation.NavigateTo("/");
     }
 
     public void Dispose()
