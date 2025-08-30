@@ -1,7 +1,12 @@
 @page "/timer"
+@page "/timer/{entryId:guid}"
 @using global::ClassFlow.Models
+@using global::ClassFlow.Infrastructure.Data
+@using Microsoft.EntityFrameworkCore
+@using Serilog
 @inject NavigationManager Navigation
 @inject IJSRuntime JS
+@inject AppDbContext DbContext
 @rendermode InteractiveServer
 
 <div class="timer-page">
@@ -9,7 +14,7 @@
         <button class="header-btn back-btn" @onclick="GoBack">
             <i class="bi bi-arrow-left"></i>
         </button>
-        <button class="header-btn check-btn">
+        <button class="header-btn check-btn" @onclick="SaveAndGoBack">
             <i class="bi bi-check"></i>
         </button>
     </div>
@@ -36,15 +41,30 @@
 </div>
 
 @code {
+    [Parameter] public Guid? EntryId { get; set; }
+    
     private bool isRunning = false;
     private DateTime startTime;
     private TimeSpan elapsedTime = TimeSpan.Zero;
     private TimeSpan pausedTime = TimeSpan.Zero;
     private string timeDisplay = "00:00:00";
     private System.Threading.Timer? timer;
+    private Entry? currentEntry;
+    private int initialMinutes = 0;
+    private int lastSavedMinutes = 0;
 
-    protected override void OnInitialized()
+    protected override async Task OnInitializedAsync()
     {
+        if (EntryId.HasValue)
+        {
+            currentEntry = await DbContext.Entries.FindAsync(EntryId.Value);
+            if (currentEntry != null)
+            {
+                initialMinutes = currentEntry.Minutes ?? 0;
+                lastSavedMinutes = 0;
+                Log.Information("Timer initialized for entry: {EntryId}, Initial minutes: {Minutes}", EntryId.Value, initialMinutes);
+            }
+        }
         UpdateDisplay();
     }
 
@@ -85,12 +105,44 @@
         UpdateDisplay();
     }
 
-    private void UpdateElapsedTime()
+    private async void UpdateElapsedTime()
     {
         if (isRunning)
         {
             elapsedTime = DateTime.Now - startTime;
             UpdateDisplay();
+            await CheckAndUpdateMinutes();
+        }
+    }
+    
+    private async Task CheckAndUpdateMinutes()
+    {
+        if (currentEntry == null) return;
+        
+        var totalMinutes = (int)elapsedTime.TotalMinutes;
+        
+        if (totalMinutes > lastSavedMinutes)
+        {
+            lastSavedMinutes = totalMinutes;
+            var newTotalMinutes = initialMinutes + totalMinutes;
+            
+            try
+            {
+                var dbEntry = await DbContext.Entries.FindAsync(currentEntry.Id);
+                if (dbEntry != null)
+                {
+                    dbEntry.Minutes = newTotalMinutes;
+                    dbEntry.UpdatedAt = DateTime.UtcNow;
+                    await DbContext.SaveChangesAsync();
+                    
+                    currentEntry.Minutes = newTotalMinutes;
+                    Log.Information("Timer updated entry minutes: {EntryId}, New total: {Minutes}", currentEntry.Id, newTotalMinutes);
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Error(ex, "Failed to update minutes for entry: {EntryId}", currentEntry.Id);
+            }
         }
     }
 
@@ -109,6 +161,18 @@
 
     private void GoBack()
     {
+        PauseTimer();
+        Navigation.NavigateTo("/");
+    }
+    
+    private async Task SaveAndGoBack()
+    {
+        PauseTimer();
+        if (currentEntry != null && elapsedTime.TotalMinutes > 0)
+        {
+            await CheckAndUpdateMinutes();
+            Log.Information("Timer saved and navigated back for entry: {EntryId}", currentEntry.Id);
+        }
         Navigation.NavigateTo("/");
     }
 

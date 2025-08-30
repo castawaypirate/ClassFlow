@@ -713,6 +713,13 @@
 
     private void NavigateToTimer()
     {
-        Navigation.NavigateTo("/timer");
+        if (Entry != null)
+        {
+            Navigation.NavigateTo($"/timer/{Entry.Id}");
+        }
+        else
+        {
+            Navigation.NavigateTo("/timer");
+        }
     }
 }
