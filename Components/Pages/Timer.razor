@@ -51,7 +51,6 @@
     private System.Threading.Timer? timer;
     private Entry? currentEntry;
     private int initialMinutes = 0;
-    private int lastSavedMinutes = 0;
 
     protected override async Task OnInitializedAsync()
     {
@@ -61,7 +60,6 @@
             if (currentEntry != null)
             {
                 initialMinutes = currentEntry.Minutes ?? 0;
-                lastSavedMinutes = 0;
                 Log.Information("Timer initialized for entry: {EntryId}, Initial minutes: {Minutes}", EntryId.Value, initialMinutes);
             }
         }
@@ -75,12 +73,17 @@
             isRunning = true;
             startTime = DateTime.Now - pausedTime;
             
-            timer = new System.Threading.Timer(async _ =>
+            timer = new System.Threading.Timer(_ =>
             {
-                await InvokeAsync(() =>
+                InvokeAsync(() =>
                 {
+                    var previousDisplay = timeDisplay;
                     UpdateElapsedTime();
-                    StateHasChanged();
+                    
+                    if (timeDisplay != previousDisplay)
+                    {
+                        StateHasChanged();
+                    }
                 });
             }, null, TimeSpan.Zero, TimeSpan.FromSeconds(1));
         }
@@ -105,13 +108,12 @@
         UpdateDisplay();
     }
 
-    private async void UpdateElapsedTime()
+    private void UpdateElapsedTime()
     {
         if (isRunning)
         {
             elapsedTime = DateTime.Now - startTime;
             UpdateDisplay();
-            await CheckAndUpdateMinutes();
         }
     }
     
@@ -120,37 +122,37 @@
         if (currentEntry == null) return;
         
         var totalMinutes = (int)elapsedTime.TotalMinutes;
+        var newTotalMinutes = initialMinutes + totalMinutes;
         
-        if (totalMinutes > lastSavedMinutes)
+        try
         {
-            lastSavedMinutes = totalMinutes;
-            var newTotalMinutes = initialMinutes + totalMinutes;
-            
-            try
+            var dbEntry = await DbContext.Entries.FindAsync(currentEntry.Id);
+            if (dbEntry != null)
             {
-                var dbEntry = await DbContext.Entries.FindAsync(currentEntry.Id);
-                if (dbEntry != null)
-                {
-                    dbEntry.Minutes = newTotalMinutes;
-                    dbEntry.UpdatedAt = DateTime.UtcNow;
-                    await DbContext.SaveChangesAsync();
-                    
-                    currentEntry.Minutes = newTotalMinutes;
-                    Log.Information("Timer updated entry minutes: {EntryId}, New total: {Minutes}", currentEntry.Id, newTotalMinutes);
-                }
+                dbEntry.Minutes = newTotalMinutes;
+                dbEntry.UpdatedAt = DateTime.UtcNow;
+                await DbContext.SaveChangesAsync();
+                
+                currentEntry.Minutes = newTotalMinutes;
+                Log.Information("Timer updated entry minutes: {EntryId}, New total: {Minutes}", currentEntry.Id, newTotalMinutes);
             }
-            catch (Exception ex)
-            {
-                Log.Error(ex, "Failed to update minutes for entry: {EntryId}", currentEntry.Id);
-            }
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "Failed to update minutes for entry: {EntryId}", currentEntry.Id);
         }
     }
 
-    private async void UpdateDisplay()
+    private void UpdateDisplay()
     {
         var displayTime = isRunning ? elapsedTime : pausedTime;
-        timeDisplay = $"{(int)displayTime.TotalHours:D2}:{displayTime.Minutes:D2}:{displayTime.Seconds:D2}";
-        await UpdatePageTitle();
+        var newTimeDisplay = $"{(int)displayTime.TotalHours:D2}:{displayTime.Minutes:D2}:{displayTime.Seconds:D2}";
+        
+        if (timeDisplay != newTimeDisplay)
+        {
+            timeDisplay = newTimeDisplay;
+            // _ = UpdatePageTitle();
+        }
     }
 
     private async Task UpdatePageTitle()
@@ -159,9 +161,14 @@
         await JS.InvokeVoidAsync("eval", $"document.title = '{title}'");
     }
 
-    private void GoBack()
+    private async void GoBack()
     {
         PauseTimer();
+        if (currentEntry != null && elapsedTime.TotalMinutes > 0)
+        {
+            await CheckAndUpdateMinutes();
+            Log.Information("Timer saved on back navigation for entry: {EntryId}", currentEntry.Id);
+        }
         Navigation.NavigateTo("/");
     }
     
