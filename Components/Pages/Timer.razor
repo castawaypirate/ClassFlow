@@ -2,10 +2,7 @@
 @page "/timer/{entryId:guid}"
 @using global::ClassFlow.Models
 @using global::ClassFlow.Infrastructure.Data
-@using Microsoft.EntityFrameworkCore
-@using Serilog
 @inject NavigationManager Navigation
-@inject IJSRuntime JS
 @inject AppDbContext DbContext
 @rendermode InteractiveServer
 
@@ -44,8 +41,7 @@
     [Parameter] public Guid? EntryId { get; set; }
     
     private bool isRunning = false;
-    private DateTime startTime;
-    private TimeSpan elapsedTime = TimeSpan.Zero;
+    private readonly System.Diagnostics.Stopwatch stopwatch = new();
     private TimeSpan pausedTime = TimeSpan.Zero;
     private string timeDisplay = "00:00:00";
     private System.Threading.Timer? timer;
@@ -60,7 +56,6 @@
             if (currentEntry != null)
             {
                 initialMinutes = currentEntry.Minutes ?? 0;
-                Log.Information("Timer initialized for entry: {EntryId}, Initial minutes: {Minutes}", EntryId.Value, initialMinutes);
             }
         }
         UpdateDisplay();
@@ -71,21 +66,21 @@
         if (!isRunning)
         {
             isRunning = true;
-            startTime = DateTime.Now - pausedTime;
+            stopwatch.Start();
             
             timer = new System.Threading.Timer(_ =>
             {
                 InvokeAsync(() =>
                 {
                     var previousDisplay = timeDisplay;
-                    UpdateElapsedTime();
+                    UpdateDisplay();
                     
                     if (timeDisplay != previousDisplay)
                     {
                         StateHasChanged();
                     }
                 });
-            }, null, TimeSpan.Zero, TimeSpan.FromSeconds(1));
+            }, null, TimeSpan.Zero, TimeSpan.FromMilliseconds(100));
         }
     }
 
@@ -94,8 +89,9 @@
         if (isRunning)
         {
             isRunning = false;
+            stopwatch.Stop();
             timer?.Dispose();
-            pausedTime = elapsedTime;
+            pausedTime = stopwatch.Elapsed;
         }
     }
 
@@ -103,25 +99,17 @@
     {
         isRunning = false;
         timer?.Dispose();
-        elapsedTime = TimeSpan.Zero;
+        stopwatch.Reset();
         pausedTime = TimeSpan.Zero;
         UpdateDisplay();
     }
 
-    private void UpdateElapsedTime()
-    {
-        if (isRunning)
-        {
-            elapsedTime = DateTime.Now - startTime;
-            UpdateDisplay();
-        }
-    }
-    
     private async Task CheckAndUpdateMinutes()
     {
         if (currentEntry == null) return;
         
-        var totalMinutes = (int)elapsedTime.TotalMinutes;
+        var currentElapsed = isRunning ? (pausedTime + stopwatch.Elapsed) : pausedTime;
+        var totalMinutes = (int)currentElapsed.TotalMinutes;
         var newTotalMinutes = initialMinutes + totalMinutes;
         
         try
@@ -134,40 +122,33 @@
                 await DbContext.SaveChangesAsync();
                 
                 currentEntry.Minutes = newTotalMinutes;
-                Log.Information("Timer updated entry minutes: {EntryId}, New total: {Minutes}", currentEntry.Id, newTotalMinutes);
             }
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Failed to update minutes for entry: {EntryId}", currentEntry.Id);
+            // Silently handle database update failures
         }
     }
 
     private void UpdateDisplay()
     {
-        var displayTime = isRunning ? elapsedTime : pausedTime;
+        var displayTime = isRunning ? (pausedTime + stopwatch.Elapsed) : pausedTime;
         var newTimeDisplay = $"{(int)displayTime.TotalHours:D2}:{displayTime.Minutes:D2}:{displayTime.Seconds:D2}";
         
         if (timeDisplay != newTimeDisplay)
         {
             timeDisplay = newTimeDisplay;
-            // _ = UpdatePageTitle();
         }
     }
 
-    private async Task UpdatePageTitle()
-    {
-        var title = $"{timeDisplay}";
-        await JS.InvokeVoidAsync("eval", $"document.title = '{title}'");
-    }
 
     private async void GoBack()
     {
         PauseTimer();
-        if (currentEntry != null && elapsedTime.TotalMinutes > 0)
+        var currentElapsed = pausedTime + stopwatch.Elapsed;
+        if (currentEntry != null && currentElapsed.TotalMinutes > 0)
         {
             await CheckAndUpdateMinutes();
-            Log.Information("Timer saved on back navigation for entry: {EntryId}", currentEntry.Id);
         }
         Navigation.NavigateTo("/");
     }
@@ -175,10 +156,10 @@
     private async Task SaveAndGoBack()
     {
         PauseTimer();
-        if (currentEntry != null && elapsedTime.TotalMinutes > 0)
+        var currentElapsed = pausedTime + stopwatch.Elapsed;
+        if (currentEntry != null && currentElapsed.TotalMinutes > 0)
         {
             await CheckAndUpdateMinutes();
-            Log.Information("Timer saved and navigated back for entry: {EntryId}", currentEntry.Id);
         }
         Navigation.NavigateTo("/");
     }
@@ -186,5 +167,6 @@
     public void Dispose()
     {
         timer?.Dispose();
+        stopwatch?.Stop();
     }
 }
