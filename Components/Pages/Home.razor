@@ -18,14 +18,12 @@
                                placeholder="add new lesson entry..."
                                @onkeyup="HandleNewEntryKeyPress"
                                class="form-control form-control-lg"
-                               data-testid="new-entry-input" 
                         />
                     </div>
                     <ul class="list-group list-group-flush">
                         @foreach (var entry in _entries)
                         {
                             <li class="list-group-item d-flex justify-content-between align-items-start custom-list-item"
-                                data-testid="entry-@entry.Id"
                                 @onclick="() => ShowModal(entry)">
                                 <div class="li-content me-auto w-100">
                                     @if (_editingEntry?.Id == entry.Id)
