@@ -59,6 +59,8 @@ try
 
     app.MapControllers();
 
+    app.MapGet("/health", () => Results.Ok(new { status = "healthy" }));
+
     using (var scope = app.Services.CreateScope())
     {
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
