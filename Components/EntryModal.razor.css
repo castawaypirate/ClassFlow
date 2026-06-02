@@ -36,7 +36,7 @@
 
 .modal-overlay.open .modal-content {
     opacity: 1;
-    transform: scale(1) translateY(0);
+    transform: none;
 }
 
 .modal-header {
@@ -144,7 +144,7 @@
 
 .editable-section.show {
     opacity: 1;
-    max-height: 65vh;
+    max-height: 2500px;
 }
 
 .esc-close-btn {
@@ -491,13 +491,13 @@
 }
 
 .markdown-editor-visible {
-    max-height: 60vh;
+    max-height: 2500px;
     opacity: 1;
     margin-top: inherit;
     margin-bottom: inherit;
     padding-top: inherit;
     padding-bottom: inherit;
-    transform: translateY(0) scale(1);
+    transform: none;
     transition:
         max-height 0.6s cubic-bezier(0.4, 0, 0.2, 1) 0.1s,
         opacity 0.5s cubic-bezier(0.4, 0, 0.2, 1) 0.1s,
@@ -654,10 +654,10 @@
 
 @media (max-height: 500px) {
     .editable-section.show {
-        max-height: 120vh !important;
+        max-height: 2500px !important;
     }
 
     .markdown-editor-visible {
-        max-height: 120vh !important;
+        max-height: 2500px !important;
     }
 }
