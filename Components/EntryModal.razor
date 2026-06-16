@@ -1,6 +1,7 @@
 @using global::ClassFlow.Models
 @using global::ClassFlow.Infrastructure.Data
 @using PSC.Blazor.Components.MarkdownEditor.Models
+@using Newtonsoft.Json
 @inject IJSRuntime JS
 @inject AppDbContext DbContext
 @inject IConfiguration Configuration
@@ -288,19 +289,15 @@
             
             try
             {
-                var dbEntry = await DbContext.Entries.FindAsync(Entry.Id);
-                if (dbEntry != null)
-                {
-                    dbEntry.Minutes = minutes;
-                    dbEntry.UpdatedAt = DateTime.UtcNow;
-                    DbContext.Entry(dbEntry).Property(e => e.Minutes).IsModified = true;
-                    await DbContext.SaveChangesAsync();
-                    
-                    Entry.Minutes = minutes;
-                    Entry.UpdatedAt = dbEntry.UpdatedAt;
-                    
-                    Log.Information("Minutes saved in EntryModal: {Minutes} for entry: {EntryId}", minutes, Entry.Id);
-                }
+                var now = DateTime.UtcNow;
+                await DbContext.Database.ExecuteSqlRawAsync(
+                    "UPDATE Entries SET Minutes = {0}, UpdatedAt = {1} WHERE Id = {2}",
+                    minutes, now, Entry.Id.ToString());
+                
+                Entry.Minutes = minutes;
+                Entry.UpdatedAt = now;
+                
+                Log.Information("Minutes saved in EntryModal: {Minutes} for entry: {EntryId}", minutes, Entry.Id);
             }
             catch (Exception ex)
             {
@@ -320,20 +317,16 @@
         {
             try
             {
-                var dbEntry = await DbContext.Entries.FindAsync(Entry.Id);
-                if (dbEntry != null)
-                {
-                    dbEntry.Minutes = null;
-                    dbEntry.UpdatedAt = DateTime.UtcNow;
-                    DbContext.Entry(dbEntry).Property(e => e.Minutes).IsModified = true;
-                    await DbContext.SaveChangesAsync();
-                    
-                    Entry.Minutes = null;
-                    Entry.UpdatedAt = dbEntry.UpdatedAt;
-                    
-                    progressPercentage = 0;
-                    Log.Information("Minutes removed from entry: {EntryId}", Entry.Id);
-                }
+                var now = DateTime.UtcNow;
+                await DbContext.Database.ExecuteSqlRawAsync(
+                    "UPDATE Entries SET Minutes = {0}, UpdatedAt = {1} WHERE Id = {2}",
+                    DBNull.Value, now, Entry.Id.ToString());
+                
+                Entry.Minutes = null;
+                Entry.UpdatedAt = now;
+                
+                progressPercentage = 0;
+                Log.Information("Minutes removed from entry: {EntryId}", Entry.Id);
             }
             catch (Exception ex)
             {
@@ -427,19 +420,15 @@
         {
             try
             {
-                var dbEntry = await DbContext.Entries.FindAsync(Entry.Id);
-                if (dbEntry != null)
-                {
-                    dbEntry.LessonNotes = lessonNotes;
-                    dbEntry.UpdatedAt = DateTime.UtcNow;
-                    DbContext.Entry(dbEntry).Property(e => e.LessonNotes).IsModified = true;
-                    await DbContext.SaveChangesAsync();
-                    
-                    Entry.LessonNotes = lessonNotes;
-                    Entry.UpdatedAt = dbEntry.UpdatedAt;
-                    
-                    Log.Information("Notes saved in EntryModal for entry: {EntryId}", Entry.Id);
-                }
+                var now = DateTime.UtcNow;
+                await DbContext.Database.ExecuteSqlRawAsync(
+                    "UPDATE Entries SET LessonNotes = {0}, UpdatedAt = {1} WHERE Id = {2}",
+                    lessonNotes, now, Entry.Id.ToString());
+                
+                Entry.LessonNotes = lessonNotes;
+                Entry.UpdatedAt = now;
+                
+                Log.Information("Notes saved in EntryModal for entry: {EntryId}", Entry.Id);
             }
             catch (Exception ex)
             {
@@ -530,19 +519,15 @@
             {
                 try
                 {
-                    var dbEntry = await DbContext.Entries.FindAsync(Entry.Id);
-                    if (dbEntry != null)
-                    {
-                        dbEntry.IsPaid = false;
-                        dbEntry.UpdatedAt = DateTime.UtcNow;
-                        DbContext.Entry(dbEntry).Property(e => e.IsPaid).IsModified = true;
-                        await DbContext.SaveChangesAsync();
-                        
-                        Entry.IsPaid = false;
-                        Entry.UpdatedAt = dbEntry.UpdatedAt;
-                        
-                        Log.Information("Paid status saved in EntryModal: {IsPaid} for entry: {EntryId}", false, Entry.Id);
-                    }
+                    var now = DateTime.UtcNow;
+                    await DbContext.Database.ExecuteSqlRawAsync(
+                        "UPDATE Entries SET IsPaid = {0}, UpdatedAt = {1} WHERE Id = {2}",
+                        false, now, Entry.Id.ToString());
+                    
+                    Entry.IsPaid = false;
+                    Entry.UpdatedAt = now;
+                    
+                    Log.Information("Paid status saved in EntryModal: {IsPaid} for entry: {EntryId}", false, Entry.Id);
                 }
                 catch (Exception ex)
                 {
@@ -570,19 +555,15 @@
         {
             try
             {
-                var dbEntry = await DbContext.Entries.FindAsync(Entry.Id);
-                if (dbEntry != null)
-                {
-                    dbEntry.IsPaid = isPaid;
-                    dbEntry.UpdatedAt = DateTime.UtcNow;
-                    DbContext.Entry(dbEntry).Property(e => e.IsPaid).IsModified = true;
-                    await DbContext.SaveChangesAsync();
-                    
-                    Entry.IsPaid = isPaid;
-                    Entry.UpdatedAt = dbEntry.UpdatedAt;
-                    
-                    Log.Information("Paid status saved in EntryModal: {IsPaid} for entry: {EntryId}", isPaid, Entry.Id);
-                }
+                var now = DateTime.UtcNow;
+                await DbContext.Database.ExecuteSqlRawAsync(
+                    "UPDATE Entries SET IsPaid = {0}, UpdatedAt = {1} WHERE Id = {2}",
+                    isPaid, now, Entry.Id.ToString());
+                
+                Entry.IsPaid = isPaid;
+                Entry.UpdatedAt = now;
+                
+                Log.Information("Paid status saved in EntryModal: {IsPaid} for entry: {EntryId}", isPaid, Entry.Id);
             }
             catch (Exception ex)
             {
@@ -647,19 +628,16 @@
         
         try
         {
-            var dbEntry = await DbContext.Entries.FindAsync(Entry.Id);
-            if (dbEntry != null)
-            {
-                dbEntry.Subjects = new List<string>(subjects);
-                dbEntry.UpdatedAt = DateTime.UtcNow;
-                DbContext.Entry(dbEntry).Property(e => e.Subjects).IsModified = true;
-                await DbContext.SaveChangesAsync();
-                
-                Entry.Subjects = new List<string>(subjects);
-                Entry.UpdatedAt = dbEntry.UpdatedAt;
-                
-                Log.Information("Subjects saved for entry: {EntryId}, Subjects: {Subjects}", Entry.Id, string.Join(", ", subjects));
-            }
+            var subjectsJson = JsonConvert.SerializeObject(subjects);
+            var now = DateTime.UtcNow;
+            await DbContext.Database.ExecuteSqlRawAsync(
+                "UPDATE Entries SET Subjects = {0}, UpdatedAt = {1} WHERE Id = {2}",
+                subjectsJson, now, Entry.Id.ToString());
+            
+            Entry.Subjects = new List<string>(subjects);
+            Entry.UpdatedAt = now;
+            
+            Log.Information("Subjects saved for entry: {EntryId}, Subjects: {Subjects}", Entry.Id, string.Join(", ", subjects));
         }
         catch (Exception ex)
         {

@@ -127,6 +127,7 @@
 
     private async Task LoadEntries()
     {
+        DbContext.ChangeTracker.Clear();
         _entries = await DbContext.Entries.OrderByDescending(e => e.Order).ToListAsync();
         Log.Information("Entries loaded: {Count}", _entries.Count);
     }
@@ -137,17 +138,12 @@
         {
             var now = DateTime.UtcNow;
             var maxOrder = await DbContext.Entries.MaxAsync(e => (int?)e.Order) ?? -1;
-            var entry = new Entry
-            {
-                Id = Guid.NewGuid(),
-                Content = _newEntry,
-                CreatedAt = now,
-                UpdatedAt = now,
-                Order = maxOrder + 1
-            };
-            DbContext.Entries.Add(entry);
-            await DbContext.SaveChangesAsync();
-            Log.Information("New entry added: {EntryId}", entry.Id);
+            var id = Guid.NewGuid();
+            await DbContext.Database.ExecuteSqlRawAsync(
+                "INSERT INTO Entries (Id, Content, CreatedAt, UpdatedAt, Order, Minutes, IsPaid, Subjects, LessonNotes) " +
+                "VALUES ({0}, {1}, {2}, {3}, {4}, NULL, NULL, '[]', NULL)",
+                id.ToString(), _newEntry, now, now, maxOrder + 1);
+            Log.Information("New entry added: {EntryId}", id);
             await LoadEntries();
             _newEntry = "";
         }
@@ -161,7 +157,13 @@
             var previousEntry = _entries[currentIndex - 1];
             (entry.Order, previousEntry.Order) = (previousEntry.Order, entry.Order);
 
-            await DbContext.SaveChangesAsync();
+            var now = DateTime.UtcNow;
+            await DbContext.Database.ExecuteSqlRawAsync(
+                "UPDATE Entries SET Order = {0}, UpdatedAt = {1} WHERE Id = {2}",
+                entry.Order, now, entry.Id.ToString());
+            await DbContext.Database.ExecuteSqlRawAsync(
+                "UPDATE Entries SET Order = {0}, UpdatedAt = {1} WHERE Id = {2}",
+                previousEntry.Order, now, previousEntry.Id.ToString());
             Log.Information("Entry moved up: {EntryId}", entry.Id);
             await LoadEntries();
         }
@@ -175,7 +177,13 @@
             var nextEntry = _entries[currentIndex + 1];
             (entry.Order, nextEntry.Order) = (nextEntry.Order, entry.Order);
 
-            await DbContext.SaveChangesAsync();
+            var now = DateTime.UtcNow;
+            await DbContext.Database.ExecuteSqlRawAsync(
+                "UPDATE Entries SET Order = {0}, UpdatedAt = {1} WHERE Id = {2}",
+                entry.Order, now, entry.Id.ToString());
+            await DbContext.Database.ExecuteSqlRawAsync(
+                "UPDATE Entries SET Order = {0}, UpdatedAt = {1} WHERE Id = {2}",
+                nextEntry.Order, now, nextEntry.Id.ToString());
             Log.Information("Entry moved down: {EntryId}", entry.Id);
             await LoadEntries();
         }
@@ -201,24 +209,17 @@
         {
             if (string.IsNullOrWhiteSpace(_editingEntry.Content))
             {
-                var entry = await DbContext.Entries.FindAsync(_editingEntry.Id);
-                if (entry != null)
-                {
-                    DbContext.Entries.Remove(entry);
-                    await DbContext.SaveChangesAsync();
-                    Log.Information("Entry deleted: {EntryId}", entry.Id);
-                }
+                await DbContext.Database.ExecuteSqlRawAsync(
+                    "DELETE FROM Entries WHERE Id = {0}", _editingEntry.Id.ToString());
+                Log.Information("Entry deleted: {EntryId}", _editingEntry.Id);
             }
             else
             {
-                var entry = await DbContext.Entries.FindAsync(_editingEntry.Id);
-                if (entry != null)
-                {
-                    entry.Content = _editingEntry.Content;
-                    entry.UpdatedAt = DateTime.UtcNow;
-                    await DbContext.SaveChangesAsync();
-                    Log.Information("Entry updated: {EntryId}", entry.Id);
-                }
+                var now = DateTime.UtcNow;
+                await DbContext.Database.ExecuteSqlRawAsync(
+                    "UPDATE Entries SET Content = {0}, UpdatedAt = {1} WHERE Id = {2}",
+                    _editingEntry.Content, now, _editingEntry.Id.ToString());
+                Log.Information("Entry updated: {EntryId}", _editingEntry.Id);
             }
             await LoadEntries();
             _editingEntry = null;

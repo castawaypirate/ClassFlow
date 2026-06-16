@@ -114,15 +114,12 @@
         
         try
         {
-            var dbEntry = await DbContext.Entries.FindAsync(currentEntry.Id);
-            if (dbEntry != null)
-            {
-                dbEntry.Minutes = newTotalMinutes;
-                dbEntry.UpdatedAt = DateTime.UtcNow;
-                await DbContext.SaveChangesAsync();
-                
-                currentEntry.Minutes = newTotalMinutes;
-            }
+            var now = DateTime.UtcNow;
+            await DbContext.Database.ExecuteSqlRawAsync(
+                "UPDATE Entries SET Minutes = {0}, UpdatedAt = {1} WHERE Id = {2}",
+                newTotalMinutes, now, currentEntry.Id.ToString());
+            
+            currentEntry.Minutes = newTotalMinutes;
         }
         catch (Exception ex)
         {
