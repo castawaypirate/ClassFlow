@@ -111,6 +111,11 @@
 .form-check-input {
     height: 1.25em;
     width: 1.25em;
+    cursor: pointer;
+}
+
+.form-check-label {
+    cursor: pointer;
 }
 
 .form-check-input:checked {
@@ -247,23 +252,38 @@
     max-width: 100%;
 }
 
-.sure-button {
+.sure-button, .btn-primary.sure-button {
     background-color: #27ae60;
     border-color: #27ae60;
     accent-color: #27ae60;
     outline: none;
+    cursor: grab;
 }
 
-.sure-button:hover {
+.sure-button:active, .btn-primary.sure-button:active,
+.btn-primary.sure-button:active:focus {
+    background-color: #1e8449 !important;
+    border-color: #1e8449 !important;
+    color: #fff !important;
+    cursor: grabbing;
+    box-shadow: none !important;
+}
+
+.sure-button:hover, .btn-primary.sure-button:hover {
     background-color: #219150;
     border-color: #219150;
     outline: none;
 }
 
-.sure-button:focus {
+.sure-button:focus, .btn-primary.sure-button:focus {
     background-color: #219150;
     border-color: #219150;
     outline: none;
+    box-shadow: none !important;
+}
+
+.no-button {
+    cursor: help;
 }
 
 .paid-emoji {

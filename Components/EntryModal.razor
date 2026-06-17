@@ -115,8 +115,12 @@
                                     MinHeight="150px"
                                 />
                                 <div class="markdown-editor-buttons">
-                                    <button type="button" class="btn btn-primary me-2" @onclick="SaveAndExitEdit">save</button>
-                                    <button type="button" class="btn btn-secondary" @onclick="CancelEdit">cancel</button>
+                                    <button type="button" class="btn btn-primary me-2" title="Save" @onclick="SaveAndExitEdit">
+                                        <i class="bi bi-floppy"></i>
+                                    </button>
+                                    <button type="button" class="btn btn-secondary" title="Cancel" @onclick="CancelEdit">
+                                        <i class="bi bi-arrow-return-left"></i>
+                                    </button>
                                 </div>
                             </div>
                         </div>
@@ -134,7 +138,9 @@
                                     }
                                 </div>
                                 <div class="markdown-editor-buttons">
-                                    <button type="button" class="btn btn-outline-primary" @onclick="EnterEditMode">edit</button>
+                                    <button type="button" class="btn btn-outline-primary" title="Edit Notes" @onclick="EnterEditMode">
+                                        <i class="bi bi-pencil"></i>
+                                    </button>
                                 </div>
                             </div>
                         </div>
@@ -148,8 +154,8 @@
                         <img src="@gifSrc" alt="Are you sure about that?" style="max-width: 320px; max-height: 180px; border-radius: 12px;" />
                     </div>
                     <div class="d-flex justify-content-center gap-4">
-                        <button class="btn btn-primary sure-button" @onclick="OnConfirmSure">sure</button>
-                        <button class="btn btn-secondary" @onclick="OnConfirmNo">no</button>
+                        <button class="btn btn-primary sure-button" title="Confirm" @onclick="OnConfirmSure"><i class="bi bi-cash"></i></button>
+                        <button class="btn btn-secondary no-button" title="Cancel" @onclick="OnConfirmNo"><i class="bi bi-wallet2"></i></button>
                     </div>
                 </div>
             </div>
