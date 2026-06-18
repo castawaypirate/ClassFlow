@@ -64,3 +64,43 @@ window.scrollSubjectIntoView = function(subjectIndex) {
         }
     });
 }; 
+
+// SortableJS drag & drop interop
+window._sortableInstance = null;
+window._sortableDotNetRef = null;
+
+window.initSortable = function(dotNetHelper) {
+    window.destroySortable();
+    window._sortableDotNetRef = dotNetHelper;
+
+    const el = document.getElementById('entry-list');
+    if (!el) return;
+
+    window._sortableInstance = new Sortable(el, {
+        handle: '.drag-handle',
+        animation: 150,
+        ghostClass: 'sortable-ghost',
+        dragClass: 'sortable-drag',
+        onEnd: function(evt) {
+            if (evt.oldIndex !== evt.newIndex) {
+                dotNetHelper.invokeMethodAsync('OnEntryReordered', evt.oldIndex, evt.newIndex);
+            }
+        }
+    });
+};
+
+window.destroySortable = function() {
+    if (window._sortableInstance) {
+        window._sortableInstance.destroy();
+        window._sortableInstance = null;
+    }
+    if (window._sortableDotNetRef) {
+        window._sortableDotNetRef = null;
+    }
+};
+
+window.disableSortable = function(disabled) {
+    if (window._sortableInstance) {
+        window._sortableInstance.option('disabled', disabled);
+    }
+};

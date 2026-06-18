@@ -1,10 +1,12 @@
-﻿@page "/"
+@page "/"
 @rendermode InteractiveServer
 @using global::ClassFlow.Infrastructure.Data
 @using global::ClassFlow.Models
 @using Microsoft.EntityFrameworkCore
 @using Serilog
+@implements IAsyncDisposable
 @inject AppDbContext DbContext
+@inject IJSRuntime JS
 
 <h1 class="text-center mb-4 mt-4">ClassFlow</h1>
 <div class="container py-4">
@@ -20,10 +22,11 @@
                                class="form-control form-control-lg"
                         />
                     </div>
-                    <ul class="list-group list-group-flush">
+                    <ul id="entry-list" class="list-group list-group-flush">
                         @foreach (var entry in _entries)
                         {
                             <li class="list-group-item d-flex justify-content-between align-items-start custom-list-item"
+                                data-id="@entry.Id"
                                 @onclick="() => ShowModal(entry)">
                                 <div class="li-content me-auto w-100">
                                     @if (_editingEntry?.Id == entry.Id)
@@ -40,6 +43,9 @@
                                     else
                                     {
                                         <div class="d-flex justify-content-between align-items-center">
+                                            <div class="drag-handle" @onclick:stopPropagation="true">
+                                                <i class="bi bi-grip-vertical"></i>
+                                            </div>
                                             <div class="d-flex flex-column me-2 order-btns">
                                                 <button class="btn btn-link p-0 text-muted order-btn order-up"
                                                         @onclick:stopPropagation="true"
@@ -119,10 +125,20 @@
     private bool _isModalVisible;
     private Entry? _selectedEntry;
     private int MaxMinutes => 120;
+    private DotNetObjectReference<Home>? _dotNetRef;
 
     protected override async Task OnInitializedAsync()
     {
         await LoadEntries();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            _dotNetRef = DotNetObjectReference.Create(this);
+            await JS.InvokeVoidAsync("initSortable", _dotNetRef);
+        }
     }
 
     private async Task LoadEntries()
@@ -151,6 +167,26 @@
             await LoadEntries();
             _newEntry = "";
         }
+    }
+
+    [JSInvokable]
+    public async Task OnEntryReordered(int oldIndex, int newIndex)
+    {
+        if (oldIndex == newIndex) return;
+
+        var entry = _entries[oldIndex];
+        _entries.RemoveAt(oldIndex);
+        _entries.Insert(newIndex, entry);
+
+        // Reassign Order values: first item gets highest Order
+        for (int i = 0; i < _entries.Count; i++)
+        {
+            _entries[i].Order = _entries.Count - 1 - i;
+        }
+
+        await DbContext.SaveChangesAsync();
+        Log.Information("Entry reordered via drag & drop: from {Old} to {New}", oldIndex, newIndex);
+        StateHasChanged();
     }
 
     private async Task MoveEntryUp(Entry entry)
@@ -191,6 +227,7 @@
             UpdatedAt = entry.UpdatedAt,
             Order = entry.Order
         };
+        await JS.InvokeVoidAsync("disableSortable", true);
         await Task.Delay(50);
         await _editInput.FocusAsync();
     }
@@ -222,6 +259,7 @@
             }
             await LoadEntries();
             _editingEntry = null;
+            await JS.InvokeVoidAsync("disableSortable", false);
         }
     }
 
@@ -242,6 +280,7 @@
                 break;
             case "Escape":
                 _editingEntry = null;
+                await JS.InvokeVoidAsync("disableSortable", false);
                 StateHasChanged();
                 break;
         }
@@ -289,5 +328,15 @@
         int g = (int)(c1.G + (c2.G - c1.G) * t);
         int b = (int)(c1.B + (c2.B - c1.B) * t);
         return $"rgb({r},{g},{b})";
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("destroySortable");
+        }
+        catch (JSDisconnectedException) { }
+        _dotNetRef?.Dispose();
     }
 }
