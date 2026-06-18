@@ -46,20 +46,6 @@
                                             <div class="drag-handle" @onclick:stopPropagation="true">
                                                 <i class="bi bi-grip-vertical"></i>
                                             </div>
-                                            <div class="d-flex flex-column me-2 order-btns">
-                                                <button class="btn btn-link p-0 text-muted order-btn order-up"
-                                                        @onclick:stopPropagation="true"
-                                                        @onclick="() => MoveEntryUp(entry)"
-                                                        disabled="@(entry == _entries.First())">
-                                                    <i class="bi bi-caret-up-fill"></i>
-                                                </button>
-                                                <button class="btn btn-link p-0 text-muted order-btn order-down"
-                                                        @onclick:stopPropagation="true"
-                                                        @onclick="() => MoveEntryDown(entry)"
-                                                        disabled="@(entry == _entries.Last())">
-                                                    <i class="bi bi-caret-down-fill"></i>
-                                                </button>
-                                            </div>
                                             <div class="entry-content-wrapper flex-grow-1">
                                                 <div class="fw-normal">
                                                     <span class="entry-text" @onclick:stopPropagation="true" @onclick="() => StartEditing(entry)">@entry.Content</span>
@@ -187,34 +173,6 @@
         await DbContext.SaveChangesAsync();
         Log.Information("Entry reordered via drag & drop: from {Old} to {New}", oldIndex, newIndex);
         StateHasChanged();
-    }
-
-    private async Task MoveEntryUp(Entry entry)
-    {
-        var currentIndex = _entries.IndexOf(entry);
-        if (currentIndex > 0)
-        {
-            var previousEntry = _entries[currentIndex - 1];
-            (entry.Order, previousEntry.Order) = (previousEntry.Order, entry.Order);
-
-            await DbContext.SaveChangesAsync();
-            Log.Information("Entry moved up: {EntryId}", entry.Id);
-            await LoadEntries();
-        }
-    }
-
-    private async Task MoveEntryDown(Entry entry)
-    {
-        var currentIndex = _entries.IndexOf(entry);
-        if (currentIndex < _entries.Count - 1)
-        {
-            var nextEntry = _entries[currentIndex + 1];
-            (entry.Order, nextEntry.Order) = (nextEntry.Order, entry.Order);
-
-            await DbContext.SaveChangesAsync();
-            Log.Information("Entry moved down: {EntryId}", entry.Id);
-            await LoadEntries();
-        }
     }
 
     private async Task StartEditing(Entry entry)
