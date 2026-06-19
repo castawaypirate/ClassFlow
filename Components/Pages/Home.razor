@@ -101,7 +101,9 @@
 
 <EntryModal IsVisible="_isModalVisible" 
             Entry="_selectedEntry" 
-            OnClose="HideModal" />
+            Entries="_entries"
+            OnClose="HideModal"
+            OnNavigate="NavigateToEntry" />
 
 @code {
     private string _newEntry = "";
@@ -248,6 +250,12 @@
     {
         _selectedEntry = entry;
         _isModalVisible = true;
+    }
+
+    private void NavigateToEntry(Entry entry)
+    {
+        _selectedEntry = entry;
+        StateHasChanged();
     }
 
     private void HideModal()

@@ -12,7 +12,17 @@
     <div class="modal-overlay@(isOpen ? " open" : "")" @onclick="OnOverlayClick">
         <div class="modal-content" @onclick:stopPropagation="true" style="position: relative;" tabindex="-1" @ref="modalContentRef">
             <div class="modal-header d-flex align-items-start justify-content-between">
-                <h5 class="modal-title">@Entry?.Content</h5>
+                <div class="modal-title-row">
+                    <h5 class="modal-title">@Entry?.Content</h5>
+                    <div class="nav-carets">
+                        <span class="nav-caret @(HasPrevious ? "active" : "disabled")" @onclick="NavigatePrevious" @onclick:stopPropagation="true">
+                            <i class="bi bi-chevron-left"></i>
+                        </span>
+                        <span class="nav-caret @(HasNext ? "active" : "disabled")" @onclick="NavigateNext" @onclick:stopPropagation="true">
+                            <i class="bi bi-chevron-right"></i>
+                        </span>
+                    </div>
+                </div>
                 <button type="button" class="esc-close-btn" title="Close (ESC)" @onclick="OnClose">
                     <span class="esc-label">esc</span>
                 </button>
@@ -188,6 +198,15 @@
 
     [Parameter]
     public EventCallback OnClose { get; set; }
+
+    [Parameter]
+    public List<Entry> Entries { get; set; } = new();
+
+    [Parameter]
+    public EventCallback<Entry> OnNavigate { get; set; }
+
+    private bool HasPrevious => Entry != null && Entries.Count > 0 && Entries.IndexOf(Entry) < Entries.Count - 1;
+    private bool HasNext => Entry != null && Entries.Count > 0 && Entries.IndexOf(Entry) > 0;
 
     [Inject]
     private ApiService ApiService { get; set; } = default!;
@@ -727,5 +746,21 @@
         {
             Navigation.NavigateTo("/timer");
         }
+    }
+
+    private async Task NavigatePrevious()
+    {
+        if (!HasPrevious) return;
+        var index = Entries.IndexOf(Entry!);
+        _currentEntryId = null;
+        await OnNavigate.InvokeAsync(Entries[index + 1]);
+    }
+
+    private async Task NavigateNext()
+    {
+        if (!HasNext) return;
+        var index = Entries.IndexOf(Entry!);
+        _currentEntryId = null;
+        await OnNavigate.InvokeAsync(Entries[index - 1]);
     }
 }

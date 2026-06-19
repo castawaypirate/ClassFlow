@@ -50,7 +50,47 @@
     word-wrap: break-word;
     overflow-wrap: break-word;
     white-space: normal;
+}
+
+.modal-title-row {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 0;
     max-width: calc(100% - 60px);
+}
+
+.nav-carets {
+    display: flex;
+    align-items: center;
+    gap: 0.15rem;
+    flex-shrink: 0;
+}
+
+.nav-caret {
+    font-size: 1.3rem;
+    font-weight: bold;
+    line-height: 1;
+    padding: 0.15rem;
+    border-radius: 4px;
+    transition: color 0.2s ease, background-color 0.2s ease;
+    user-select: none;
+}
+
+.nav-caret.active {
+    color: #495057;
+    cursor: pointer;
+}
+
+.nav-caret.active:hover {
+    color: #212529;
+    background-color: #f0f0f0;
+}
+
+.nav-caret.disabled {
+    color: #ced4da;
+    cursor: default;
+    pointer-events: none;
 }
 
 .modal-body {
