@@ -25,7 +25,8 @@
                     <ul id="entry-list" class="list-group list-group-flush">
                         @foreach (var entry in _entries)
                         {
-                            <li class="list-group-item d-flex justify-content-between align-items-start custom-list-item"
+                            <li @key="entry.Id"
+                                class="list-group-item d-flex justify-content-between align-items-start custom-list-item"
                                 data-id="@entry.Id"
                                 @onclick="() => ShowModal(entry)">
                                 <div class="li-content me-auto w-100">
@@ -114,6 +115,7 @@
     private Entry? _selectedEntry;
     private int MaxMinutes => 120;
     private DotNetObjectReference<Home>? _dotNetRef;
+    private bool _shouldReinitSortable = false;
 
     protected override async Task OnInitializedAsync()
     {
@@ -122,9 +124,10 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (firstRender)
+        if (firstRender || _shouldReinitSortable)
         {
-            _dotNetRef = DotNetObjectReference.Create(this);
+            _shouldReinitSortable = false;
+            _dotNetRef ??= DotNetObjectReference.Create(this);
             await JS.InvokeVoidAsync("initSortable", _dotNetRef);
         }
     }
@@ -132,6 +135,7 @@
     private async Task LoadEntries()
     {
         _entries = await DbContext.Entries.OrderByDescending(e => e.Order).ToListAsync();
+        _shouldReinitSortable = true;
         Log.Information("Entries loaded: {Count}", _entries.Count);
     }
 
@@ -158,23 +162,21 @@
     }
 
     [JSInvokable]
-    public async Task OnEntryReordered(int oldIndex, int newIndex)
+    public async Task OnEntryReordered(string[] orderedIds)
     {
-        if (oldIndex == newIndex) return;
+        var lookup = _entries.ToDictionary(e => e.Id.ToString());
+        _entries = orderedIds
+            .Where(lookup.ContainsKey)
+            .Select(id => lookup[id])
+            .ToList();
 
-        var entry = _entries[oldIndex];
-        _entries.RemoveAt(oldIndex);
-        _entries.Insert(newIndex, entry);
-
-        // Reassign Order values: first item gets highest Order
         for (int i = 0; i < _entries.Count; i++)
         {
             _entries[i].Order = _entries.Count - 1 - i;
         }
 
+        // No StateHasChanged() — SortableJS already put the DOM in the right state.
         await DbContext.SaveChangesAsync();
-        Log.Information("Entry reordered via drag & drop: from {Old} to {New}", oldIndex, newIndex);
-        StateHasChanged();
     }
 
     private async Task StartEditing(Entry entry)

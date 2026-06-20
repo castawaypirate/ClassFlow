@@ -70,11 +70,17 @@ window._sortableInstance = null;
 window._sortableDotNetRef = null;
 
 window.initSortable = function(dotNetHelper) {
+    console.log('[SortableJS] initSortable called');
     window.destroySortable();
     window._sortableDotNetRef = dotNetHelper;
 
     const el = document.getElementById('entry-list');
-    if (!el) return;
+    if (!el) {
+        console.warn('[SortableJS] entry-list element not found');
+        return;
+    }
+
+    console.log('[SortableJS] Creating new Sortable instance on', el);
 
     window._sortableInstance = new Sortable(el, {
         handle: '.drag-handle',
@@ -82,9 +88,15 @@ window.initSortable = function(dotNetHelper) {
         ghostClass: 'sortable-ghost',
         dragClass: 'sortable-drag',
         onEnd: function(evt) {
-            if (evt.oldIndex !== evt.newIndex) {
-                dotNetHelper.invokeMethodAsync('OnEntryReordered', evt.oldIndex, evt.newIndex);
-            }
+            if (evt.oldIndex === evt.newIndex) return;
+
+            // SortableJS already moved the element correctly — do NOT revert it.
+            // Collect the new order from the DOM and send IDs to Blazor for saving.
+            const orderedIds = Array.from(evt.item.parentNode.children)
+                .map(el => el.dataset.id);
+
+            dotNetHelper.invokeMethodAsync('OnEntryReordered', orderedIds)
+                .catch(err => console.error('[SortableJS] Error:', err));
         }
     });
 };
