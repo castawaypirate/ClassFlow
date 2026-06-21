@@ -247,53 +247,77 @@
     {
         if (IsVisible && !isOpen)
         {
-            isAnimating = true;
+            // ── Fresh open ──────────────────────────────────────────
+            isAnimating     = true;
             isMarkdownReady = false;
             await Task.Yield();
             isOpen = true;
-            
-            if (Entry != null && _currentEntryId != Entry.Id)
-            {
-                _currentEntryId = Entry.Id;
-                var dbEntry = await DbContext.Entries.FindAsync(Entry.Id);
-                if (dbEntry != null)
-                {
-                    subjects = dbEntry.Subjects ?? new List<string>();
-                    minutesInput = dbEntry.Minutes?.ToString() ?? "";
-                    isPaid = dbEntry.IsPaid ?? false;
-                    lessonNotes = dbEntry.LessonNotes ?? "";
 
-                    disableProgressAnimation = true;
-                    UpdateProgress(dbEntry.Minutes ?? 0);
-                    StateHasChanged();
-                    
-                    await Task.Delay(100);
-                    disableProgressAnimation = false;
-                }
-            }
-            
+            await LoadEntryData();
+
             await Task.Delay(1000);
             isMarkdownReady = true;
             StateHasChanged();
-            
+
             Log.Information("EntryModal opened for entry: {EntryId}", _currentEntryId);
+        }
+        else if (IsVisible && isOpen && Entry?.Id != _currentEntryId)
+        {
+            // ── Caret navigation (modal stays open, entry changed) ──
+            await LoadEntryData();
+
+            if (markdownEditorRef != null)
+                await markdownEditorRef.SetValueAsync(lessonNotes);
+
+            StateHasChanged();
+
+            Log.Information("EntryModal navigated to entry: {EntryId}", _currentEntryId);
         }
         else if (!IsVisible && isOpen)
         {
+            // ── Close ───────────────────────────────────────────────
             isOpen = false;
             var entryId = _currentEntryId;
+
             await Task.Delay(300);
             isMarkdownReady = false;
-            isEditMode = false;
-            isAnimating = false;
-            
-            // Hide all popups when modal closes
-            showConfirmDialog = false;
+            isEditMode      = false;
+            isAnimating     = false;
+
+            showConfirmDialog    = false;
             showAddSubjectDialog = false;
             selectedSubjectIndex = null;
-            
+
             Log.Information("EntryModal closed for entry: {EntryId}", entryId);
         }
+    }
+
+    private async Task LoadEntryData()
+    {
+        if (Entry == null) return;
+
+        _currentEntryId      = Entry.Id;
+        isEditMode           = false;
+        showConfirmDialog    = false;
+        showAddSubjectDialog = false;
+        selectedSubjectIndex = null;
+        subjectSaveError     = null;
+        markdownHtml         = "";
+
+        var dbEntry = await DbContext.Entries.FindAsync(Entry.Id);
+        if (dbEntry == null) return;
+
+        subjects     = dbEntry.Subjects    ?? new List<string>();
+        minutesInput = dbEntry.Minutes?.ToString() ?? "";
+        isPaid       = dbEntry.IsPaid      ?? false;
+        lessonNotes  = dbEntry.LessonNotes ?? "";
+
+        disableProgressAnimation = true;
+        UpdateProgress(dbEntry.Minutes ?? 0);
+        StateHasChanged();
+
+        await Task.Delay(100);
+        disableProgressAnimation = false;
     }
 
     private async Task OnOverlayClick()
