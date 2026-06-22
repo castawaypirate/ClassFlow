@@ -182,44 +182,5 @@
         align-items: flex-start !important;
     }
 
-    .drag-handle {
-        font-size: 1.4rem;
-        padding: 0.4rem;
-    }
 }
 
-/* Drag handle */
-.drag-handle {
-    display: flex;
-    align-items: center;
-    cursor: grab;
-    color: #adb5bd;
-    font-size: 1.2rem;
-    padding: 0.25rem;
-    margin-right: 0.25rem;
-    transition: color 0.2s ease;
-    user-select: none;
-}
-
-.drag-handle:hover {
-    color: #495057;
-}
-
-.drag-handle:active {
-    cursor: grabbing;
-}
-
-/* SortableJS ghost (placeholder where item will land) */
-.sortable-ghost {
-    opacity: 0.4;
-    background-color: #e8f4fd;
-    border: 2px dashed #90caf9;
-    border-radius: 0.375rem;
-}
-
-/* SortableJS drag (the element being dragged) */
-.sortable-drag {
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-    border-radius: 0.375rem;
-    background-color: #fff;
-}
