@@ -6,6 +6,30 @@ a, .btn-link {
     color: #006bb7;
 }
 
+.classflow-heatmap-link {
+    font-size: 1.4rem;
+    color: #adb5bd;
+    text-decoration: none;
+    transition: color 0.2s ease;
+    line-height: 1;
+    display: flex;
+    align-items: center;
+}
+
+.classflow-heatmap-link:hover {
+    color: #4cd137;
+}
+
+.classflow-heatmap-link.active {
+    color: #4cd137;
+    pointer-events: none;
+    cursor: default;
+}
+
+.classflow-heatmap-link svg {
+    display: block;
+}
+
 .btn-primary {
     color: #fff;
     background-color: #1b6ec2;
