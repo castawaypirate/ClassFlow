@@ -250,7 +250,7 @@
             // ── Fresh open ──────────────────────────────────────────
             isAnimating     = true;
             isMarkdownReady = false;
-            await Task.Yield();
+            await Task.Delay(16); // force UI repaint before applying .open
             isOpen = true;
 
             await LoadEntryData();

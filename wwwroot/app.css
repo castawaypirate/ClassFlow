@@ -6,29 +6,7 @@ a, .btn-link {
     color: #006bb7;
 }
 
-.classflow-heatmap-link {
-    font-size: 1.4rem;
-    color: #adb5bd;
-    text-decoration: none;
-    transition: color 0.2s ease;
-    line-height: 1;
-    display: flex;
-    align-items: center;
-}
 
-.classflow-heatmap-link:hover {
-    color: #4cd137;
-}
-
-.classflow-heatmap-link.active {
-    color: #4cd137;
-    pointer-events: none;
-    cursor: default;
-}
-
-.classflow-heatmap-link svg {
-    display: block;
-}
 
 .btn-primary {
     color: #fff;
@@ -94,4 +72,44 @@ h1:focus {
         padding: 0 !important;
         font-size: 0.5rem !important;
     }
+}
+/* Global Header Styles */
+.classflow-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 1.25rem 2rem 0.75rem 2rem;
+    width: 100%;
+}
+
+.classflow-title {
+    font-size: 1.75rem;
+    font-weight: 700;
+    color: #212529;
+    text-decoration: none;
+    letter-spacing: -0.02em;
+}
+
+.classflow-title:hover {
+    color: #495057;
+    text-decoration: none;
+}
+
+.classflow-heatmap-link {
+    font-size: 1.4rem;
+    color: #adb5bd;
+    text-decoration: none;
+    transition: color 0.2s ease;
+    line-height: 1;
+    display: flex;
+    align-items: center;
+}
+
+.classflow-heatmap-link:hover,
+.classflow-heatmap-link.active {
+    color: #4cd137;
+}
+
+.classflow-heatmap-link svg {
+    display: block;
 }

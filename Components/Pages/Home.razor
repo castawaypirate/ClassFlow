@@ -2,95 +2,116 @@
 @rendermode InteractiveServer
 @using global::ClassFlow.Infrastructure.Data
 @using global::ClassFlow.Models
+@using global::ClassFlow.Utilities
 @using Microsoft.EntityFrameworkCore
 @using Serilog
 @inject AppDbContext DbContext
 @inject IJSRuntime JS
 
-<AppHeader />
-<div class="container py-4">
-    <div class="row justify-content-center">
-        <div class="col-md-8">
-            <div class="card shadow-sm">
-                <div class="card-body">
-                    <div class="mb-1">
-                        <input @bind="_newEntry"
-                               @bind:event="oninput"
-                               placeholder="add new lesson entry..."
-                               @onkeyup="HandleNewEntryKeyPress"
-                               class="form-control form-control-lg"
-                        />
-                    </div>
-                    <ul id="entry-list" class="list-group list-group-flush">
-                        @foreach (var entry in _entries)
-                        {
-                            <li @key="entry.Id"
-                                class="list-group-item d-flex justify-content-between align-items-start custom-list-item"
-                                @onclick="() => ShowModal(entry)">
-                                <div class="li-content me-auto w-100">
-                                    @if (_editingEntry?.Id == entry.Id)
-                                    {
-                                        <input @ref="_editInput"
-                                               @bind="_editingEntry.Content"
-                                               @bind:event="oninput"
-                                               @onkeyup="HandleKeyPress"
-                                               @onblur="SaveEdit"
-                                               @onclick:stopPropagation="true"
-                                               class="form-control"
-                                        />
-                                    }
-                                    else
-                                    {
-                                        <div class="entry-content-wrapper">
-                                                <div class="fw-normal">
-                                                    <span class="entry-text" @onclick:stopPropagation="true" @onclick="() => StartEditing(entry)">@entry.Content</span>
-                                                </div>
-                                                <div class="progress-and-dates">
-                                                    <div class="circular-progress-container">
-                                                        <svg class="circular-progress" width="60" height="60">
-                                                            <circle cx="30" cy="30" r="22" 
-                                                                    fill="none" 
-                                                                    stroke="#e0e0e0" 
-                                                                    stroke-width="6"/>
-                                                            @{
-                                                                var progressPercent = GetProgressPercentage(entry.Minutes ?? 0);
-                                                            }
-                                                            @if (entry.Minutes.HasValue && entry.Minutes.Value > 0)
-                                                            {
-                                                                var circumference = 2 * Math.PI * 22;
-                                                                var strokeDasharray = circumference;
-                                                                var displayPercent = Math.Min(progressPercent, 100);
-                                                                var strokeDashoffset = circumference - (circumference * displayPercent / 100);
-                                                                <circle cx="30" cy="30" r="22" 
-                                                                        fill="none" 
-                                                                        stroke="@GetBarColor(progressPercent)" 
-                                                                        stroke-width="6"
-                                                                        stroke-linecap="round"
-                                                                        stroke-dasharray="@strokeDasharray"
-                                                                        stroke-dashoffset="@strokeDashoffset"
-                                                                        transform="rotate(-90 30 30)"/>
-                                                            }
-                                                            @((MarkupString)$"<text x=\"30\" y=\"30\" text-anchor=\"middle\" dominant-baseline=\"central\" style=\"font-family: Arial, sans-serif; font-size: 12px; font-weight: bold; fill: #6c757d;\">{progressPercent}%</text>")
-                                                        </svg>
-                                                    </div>
-                                                    <div class="text-muted date-info">
-                                                        <small>
-                                                            Created: @entry.CreatedAt.ToLocalTime().ToString("g")
-                                                            <br/>
-                                                            Updated: @entry.UpdatedAt.ToLocalTime().ToString("g")
-                                                        </small>
-                                                    </div>
-                                                </div>
-                                        </div>
-                                    }
-                                </div>
-                            </li>
-                        }
-                    </ul>
-                </div>
+<div style="width: 100%; padding: 0 2rem;">
+    <!-- Add Entry UI -->
+    <div class="months-grid" style="margin-bottom: 2rem;">
+        <div class="month-column" style="border-right: none;">
+            <div class="add-entry-wrapper @(_isAddingEntry ? "expanded" : "")">
+                <div class="add-entry-toggle" @onclick="ToggleAddEntry"><i class="bi bi-plus"></i></div>
+                <input @ref="_newEntryInput"
+                       @bind="_newEntry"
+                       @bind:event="oninput"
+                       placeholder="add new lesson entry..."
+                       @onkeyup="HandleNewEntryKeyPress"
+                       @onblur="HandleAddEntryBlur"
+                       class="form-control add-entry-input" />
             </div>
         </div>
     </div>
+
+    @foreach (var seasonKvp in _groupedEntries.OrderByDescending(kvp => kvp.Key.LatestDate))
+    {
+        var seasonKey = seasonKvp.Key;
+        var monthsDict = seasonKvp.Value;
+        <div class="season-container">
+            <div class="months-grid">
+                @foreach (var monthYear in SeasonHelper.GetMonthsInSeason(seasonKey).AsEnumerable().Reverse())
+                {
+                    <div class="month-column">
+                        <div class="d-flex align-items-center mb-3">
+                            <h4 class="mb-0 me-3">@(new DateTime(monthYear.Year, monthYear.Month, 1).ToString("MMMM ''yy"))</h4>
+                            <div class="mini-heatmap">
+                                @if (monthsDict.TryGetValue(monthYear, out var entriesInMonth))
+                                {
+                                    @foreach (var entry in entriesInMonth)
+                                    {
+                                        <div class="mini-heatmap-box" style="background-color: @GetBarColor(GetProgressPercentage(entry.Minutes ?? 0))"></div>
+                                    }
+                                }
+                            </div>
+                        </div>
+                        
+                        <div class="entry-list">
+                            @if (monthsDict.TryGetValue(monthYear, out entriesInMonth))
+                            {
+                                @if (entriesInMonth.Any())
+                                {
+                                    @foreach (var entry in entriesInMonth)
+                                    {
+                                        <div @key="entry.Id" class="entry-row" @onclick="() => ShowModal(entry)">
+                                            <div class="fw-normal" style="flex: 1 1 auto;">
+                                                @if (_editingEntry?.Id == entry.Id)
+                                                {
+                                                    <input @ref="_editInput"
+                                                           @bind="_editingEntry.Content"
+                                                           @bind:event="oninput"
+                                                           @onkeyup="HandleKeyPress"
+                                                           @onblur="SaveEdit"
+                                                           @onclick:stopPropagation="true"
+                                                           class="form-control edit-entry-input" />
+                                                }
+                                                else
+                                                {
+                                                    <span class="entry-text" @onclick:stopPropagation="true" @onclick="() => StartEditing(entry)">@entry.Content</span>
+                                                }
+                                            </div>
+                                            <div class="circular-progress-container" style="@(_editingEntry?.Id == entry.Id ? "opacity: 0; pointer-events: none;" : "")">
+                                                <svg class="circular-progress" width="60" height="60">
+                                                        <circle cx="30" cy="30" r="22" 
+                                                                fill="none" 
+                                                                stroke="#e0e0e0" 
+                                                                stroke-width="6"/>
+                                                        @{
+                                                            var progressPercent = GetProgressPercentage(entry.Minutes ?? 0);
+                                                        }
+                                                        @if (entry.Minutes.HasValue && entry.Minutes.Value > 0)
+                                                        {
+                                                            var circumference = 2 * Math.PI * 22;
+                                                            var strokeDasharray = circumference;
+                                                            var displayPercent = Math.Min(progressPercent, 100);
+                                                            var strokeDashoffset = circumference - (circumference * displayPercent / 100);
+                                                            <circle cx="30" cy="30" r="22" 
+                                                                    fill="none" 
+                                                                    stroke="@GetBarColor(progressPercent)" 
+                                                                    stroke-width="6"
+                                                                    stroke-linecap="round"
+                                                                    stroke-dasharray="@strokeDasharray"
+                                                                    stroke-dashoffset="@strokeDashoffset"
+                                                                    transform="rotate(-90 30 30)"/>
+                                                        }
+                                                        @((MarkupString)$"<text x=\"30\" y=\"30\" text-anchor=\"middle\" dominant-baseline=\"central\" style=\"font-family: Arial, sans-serif; font-size: 12px; font-weight: bold; fill: #6c757d;\">{progressPercent}%</text>")
+                                                    </svg>
+                                                </div>
+                                        </div>
+                                    }
+                                }
+                                else
+                                {
+                                    <div class="empty-state">no classes</div>
+                                }
+                            }
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+    }
 </div>
 
 <EntryModal IsVisible="_isModalVisible" 
@@ -102,8 +123,11 @@
 @code {
     private string _newEntry = "";
     private List<Entry> _entries = [];
+    private Dictionary<SeasonKey, Dictionary<(int Month, int Year), List<Entry>>> _groupedEntries = new();
+    private bool _isAddingEntry = false;
     private Entry? _editingEntry;
     private ElementReference _editInput;
+    private ElementReference _newEntryInput;
     private bool _isModalVisible;
     private Entry? _selectedEntry;
     private int MaxMinutes => 120;
@@ -119,7 +143,66 @@
     private async Task LoadEntries()
     {
         _entries = await DbContext.Entries.OrderByDescending(e => e.Order).ToListAsync();
+        
+        var today = DateOnly.FromDateTime(DateTime.Now);
+        var currentSeason = SeasonHelper.GetSeasonKey(today);
+        var grouped = new Dictionary<SeasonKey, Dictionary<(int Month, int Year), List<Entry>>>();
+        
+        // Ensure current season exists
+        grouped[currentSeason] = new Dictionary<(int, int), List<Entry>>();
+        foreach (var monthYear in SeasonHelper.GetMonthsInSeason(currentSeason))
+        {
+            grouped[currentSeason][monthYear] = new List<Entry>();
+        }
+
+        foreach (var entry in _entries)
+        {
+            var date = DateParser.ParseOrDefault(entry.Content);
+            var season = SeasonHelper.GetSeasonKey(date);
+            
+            if (!grouped.ContainsKey(season))
+            {
+                grouped[season] = new Dictionary<(int, int), List<Entry>>();
+                foreach (var monthYear in SeasonHelper.GetMonthsInSeason(season))
+                {
+                    grouped[season][monthYear] = new List<Entry>();
+                }
+            }
+            
+            var monthYearKey = (date.Month, date.Year);
+            if (grouped[season].ContainsKey(monthYearKey))
+            {
+                grouped[season][monthYearKey].Add(entry);
+            }
+        }
+
+        // Sort inside each month (Descending - Most recent at top)
+        foreach (var season in grouped.Values)
+        {
+            foreach (var list in season.Values)
+            {
+                list.Sort((a, b) => DateParser.ParseOrDefault(b.Content).CompareTo(DateParser.ParseOrDefault(a.Content)));
+            }
+        }
+
+        _groupedEntries = grouped;
+
         Log.Information("Entries loaded: {Count}", _entries.Count);
+    }
+
+    private async Task ToggleAddEntry() 
+    { 
+        _isAddingEntry = true; 
+        await Task.Delay(50);
+        try { await _newEntryInput.FocusAsync(); } catch { }
+    }
+    
+    private void HandleAddEntryBlur() 
+    { 
+        if (string.IsNullOrWhiteSpace(_newEntry)) 
+        { 
+            _isAddingEntry = false; 
+        } 
     }
 
     private async Task AddNewEntry()
@@ -141,6 +224,7 @@
             Log.Information("New entry added: {EntryId}", entry.Id);
             await LoadEntries();
             _newEntry = "";
+            _isAddingEntry = false;
         }
     }
 
@@ -241,6 +325,7 @@
 
     private string GetBarColor(int percent)
     {
+        if (percent == 0) return "#e0e0e0"; // Gray for 0%
         if (percent <= 50)
         {
             return InterpolateColor("#ff2d2d", "#ffe600", percent / 50.0);
