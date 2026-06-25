@@ -47,7 +47,14 @@
 
 .season-container {
     margin-bottom: 3rem;
+    padding-bottom: 3rem;
+    border-bottom: 1px solid #f0f0f0;
     width: 100%;
+}
+
+.season-container:last-child {
+    border-bottom: none;
+    padding-bottom: 0;
 }
 
 .months-grid {
