@@ -65,3 +65,10 @@ window.scrollSubjectIntoView = function(subjectIndex) {
     });
 }; 
 
+// ── Heatmap year navigation ──────────────────────────────────────────
+window.scrollToYear = (year) => {
+    const section = document.getElementById(`year-${year}`);
+    if (section) {
+        section.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'start' });
+    }
+};

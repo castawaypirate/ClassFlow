@@ -1,6 +1,252 @@
 @page "/heatmap"
 @rendermode InteractiveServer
+@using global::ClassFlow.Infrastructure.Data
+@using global::ClassFlow.Models
+@using global::ClassFlow.Utilities
+@using Microsoft.EntityFrameworkCore
+@inject AppDbContext DbContext
+@inject IJSRuntime JS
 
-<div class="container py-4" style="max-width: 900px;">
-    <p class="text-muted">Coming soon.</p>
+@* ── Heatmap Grid ─────────────────────────────────────────────────── *@
+
+<div class="heatmap-page">
+    <div class="heatmap-wrapper">
+        <div class="timeline-container">
+            @foreach (var yearData in _years)
+            {
+                <div class="year-section" id="year-@yearData.Year">
+                    <h3 class="year-label @(_selectedYear == yearData.Year ? "active-year" : "inactive-year")">@yearData.Year</h3>
+                    <div class="weeks-grid">
+                        @foreach (var week in yearData.Weeks)
+                        {
+                            <div class="week-cell intensity-@GetIntensity(week.LessonCount)"
+                                 title="@FormatWeekRange(week)">
+                            </div>
+                        }
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+
+    <nav class="year-nav">
+        @foreach (var year in _availableYears.OrderByDescending(y => y))
+        {
+            <button id="nav-year-@year" class="@(_selectedYear == year ? "active-year" : "")" @onclick="() => SelectYear(year)">@year</button>
+        }
+    </nav>
 </div>
+
+@* ── Stats Dashboard ──────────────────────────────────────────────── *@
+
+<div class="stats-dashboard">
+    <div class="stat-card">
+        <div class="stat-value">@CurrentStreak</div>
+        <div class="stat-label">Current Streak in @_selectedYear</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-value">@LongestStreak</div>
+        <div class="stat-label">Longest Streak in @_selectedYear</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-value">@TotalLessonsThisYear</div>
+        <div class="stat-label">Lessons in @_selectedYear</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-value">@TotalHoursThisYear</div>
+        <div class="stat-label">Hours in @_selectedYear</div>
+    </div>
+</div>
+
+@code {
+    // ── Data structures ──────────────────────────────────────────────
+
+    /// <summary>
+    /// Represents a single Monday→Sunday week with aggregated lesson data.
+    /// </summary>
+    private record WeekData(DateOnly StartDate, DateOnly EndDate, int LessonCount, int TotalMinutes);
+
+    /// <summary>
+    /// Holds all weeks for a single ISO year (52 or 53 weeks).
+    /// </summary>
+    private record YearData(int Year, List<WeekData> Weeks);
+
+    // ── State ────────────────────────────────────────────────────────
+
+    private List<YearData> _years = new();
+    private List<int> _availableYears = new();
+    private int _selectedYear;
+
+    // ── Statistics ───────────────────────────────────────────────────
+
+    private int CurrentStreak;
+    private int LongestStreak;
+    private int TotalLessonsThisYear;
+    private double TotalHoursThisYear;
+
+    // ── Lifecycle ────────────────────────────────────────────────────
+
+    protected override async Task OnInitializedAsync()
+    {
+        var entries = await DbContext.Entries.ToListAsync();
+
+        // Parse a DateOnly for every entry (dateless entries fall back to today)
+        var parsed = entries
+            .Select(e => (Entry: e, Date: DateParser.ParseOrDefault(e.Content)))
+            .ToList();
+
+        // Determine which ISO years contain data
+        var yearsWithData = parsed
+            .Select(p => GetIsoYear(p.Date))
+            .Distinct()
+            .Order()
+            .ToList();
+
+        _availableYears = yearsWithData;
+
+        // Build the week grid for each year
+        foreach (var year in yearsWithData)
+        {
+            var week1Monday = GetIsoWeek1Monday(year);
+            var nextYearWeek1Monday = GetIsoWeek1Monday(year + 1);
+
+            var weeks = new List<WeekData>();
+            var currentMonday = week1Monday;
+
+            while (currentMonday < nextYearWeek1Monday)
+            {
+                var sunday = currentMonday.AddDays(6);
+
+                // Count lessons whose parsed date falls within this Mon–Sun range
+                var lessonsInWeek = parsed
+                    .Where(p => p.Date >= currentMonday && p.Date <= sunday)
+                    .ToList();
+
+                weeks.Add(new WeekData(
+                    StartDate: currentMonday,
+                    EndDate: sunday,
+                    LessonCount: lessonsInWeek.Count,
+                    TotalMinutes: lessonsInWeek.Sum(p => p.Entry.Minutes ?? 0)
+                ));
+
+                currentMonday = currentMonday.AddDays(7);
+            }
+
+            _years.Add(new YearData(year, weeks));
+        }
+
+        _selectedYear = _availableYears.LastOrDefault(DateTime.Now.Year);
+        CalculateStatisticsForYear(_selectedYear);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await JS.InvokeVoidAsync("scrollToYear", _selectedYear);
+        }
+    }
+
+    private async Task SelectYear(int year)
+    {
+        _selectedYear = year;
+        CalculateStatisticsForYear(_selectedYear);
+        await JS.InvokeVoidAsync("scrollToYear", year);
+    }
+
+    // ── ISO 8601 week helpers ────────────────────────────────────────
+
+    /// <summary>
+    /// Returns the Monday of ISO week 1 for the given year.
+    /// ISO week 1 is defined as the week containing January 4th.
+    /// </summary>
+    private static DateOnly GetIsoWeek1Monday(int year)
+    {
+        var jan4 = new DateOnly(year, 1, 4);
+        // DayOfWeek: Sunday=0 … Saturday=6 → convert to Mon=0 … Sun=6
+        int daysFromMonday = ((int)jan4.DayOfWeek + 6) % 7;
+        return jan4.AddDays(-daysFromMonday);
+    }
+
+    /// <summary>
+    /// Returns the ISO year a date belongs to.
+    /// Dates near year boundaries may belong to the adjacent ISO year
+    /// (e.g., Dec 31 can be ISO week 1 of the next year).
+    /// </summary>
+    private static int GetIsoYear(DateOnly date)
+    {
+        // The ISO year is the year of the Thursday in the same ISO week
+        int dayOffset = ((int)date.DayOfWeek + 6) % 7; // Mon=0 … Sun=6
+        var thursday = date.AddDays(3 - dayOffset);
+        return thursday.Year;
+    }
+
+    // ── Intensity ────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Maps lesson count to a 3-level intensity: 0 (none), 1 (one), 2 (two or more).
+    /// </summary>
+    private static int GetIntensity(int lessonCount)
+        => lessonCount >= 2 ? 2 : lessonCount;
+
+    // ── Statistics ───────────────────────────────────────────────────
+
+    /// <summary>
+    /// Calculates streak and totals scoped to a single year.
+    /// Streaks use strict "no grace period" — any 0-lesson week breaks it.
+    /// </summary>
+    private void CalculateStatisticsForYear(int year)
+    {
+        var yearData = _years.FirstOrDefault(y => y.Year == year);
+        if (yearData == null)
+        {
+            CurrentStreak = LongestStreak = TotalLessonsThisYear = 0;
+            TotalHoursThisYear = 0;
+            return;
+        }
+
+        // ── Totals (scoped to this year) ─────────────────────────────
+        TotalLessonsThisYear = yearData.Weeks.Sum(w => w.LessonCount);
+        TotalHoursThisYear = Math.Round(yearData.Weeks.Sum(w => w.TotalMinutes) / 60.0, 1);
+
+        // ── Filter out future weeks ──────────────────────────────────
+        var today = DateOnly.FromDateTime(DateTime.Now);
+        var weeks = yearData.Weeks
+            .Where(w => w.StartDate <= today)
+            .OrderBy(w => w.StartDate)
+            .ToList();
+
+        // ── Longest streak (scan forward) ────────────────────────────
+        LongestStreak = 0;
+        int temp = 0;
+        foreach (var week in weeks)
+        {
+            if (week.LessonCount > 0)
+            {
+                temp++;
+                if (temp > LongestStreak) LongestStreak = temp;
+            }
+            else { temp = 0; }
+        }
+
+        // ── Current streak (scan backward from last week of year) ────
+        // Past year → count backward from final week of that year
+        // Current year → count backward from most recent past week
+        CurrentStreak = 0;
+        for (int i = weeks.Count - 1; i >= 0; i--)
+        {
+            if (weeks[i].LessonCount > 0)
+                CurrentStreak++;
+            else
+                break;
+        }
+    }
+
+    // ── Formatting ───────────────────────────────────────────────────
+
+    /// <summary>
+    /// Formats the week range for tooltips: "21/6 - 27/6" (no year).
+    /// </summary>
+    private static string FormatWeekRange(WeekData week)
+        => $"{week.StartDate.Day}/{week.StartDate.Month} - {week.EndDate.Day}/{week.EndDate.Month}";
+}
