@@ -247,6 +247,99 @@
     letter-spacing: 0.05em;
 }
 
+/* ══════════════════════════════════════════════════════════════════
+   Intensity vs. Duration Plot
+   ══════════════════════════════════════════════════════════════════ */
+
+.intensity-plot-section {
+    background: #ffffff;
+    border: 1px solid #d0d7de;
+    border-radius: 8px;
+    padding: 1.5rem;
+    max-width: 1000px;
+    margin: 0 auto;
+}
+
+.chart-legend {
+    display: flex;
+    gap: 1rem;
+    font-size: 0.85rem;
+    color: #6c757d;
+}
+
+.legend-color {
+    display: inline-block;
+    width: 12px;
+    height: 12px;
+    border-radius: 2px;
+    margin-right: 4px;
+    vertical-align: middle;
+}
+
+.bar-color { background: #d3f9d8; }
+.line-color { background: #006bb7; border-radius: 50%; }
+
+.plot-container {
+    position: relative;
+    height: 250px;
+    display: flex;
+    padding-top: 1rem;
+}
+
+.svg-overlay {
+    position: absolute;
+    top: 1rem;
+    left: 0;
+    width: 100%;
+    height: calc(100% - 1rem - 30px); /* Adjusts for padding and text label */
+    z-index: 1;
+    pointer-events: none;
+}
+
+.month-col {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    position: relative;
+    z-index: 2;
+}
+
+.plot-area {
+    flex-grow: 1;
+    width: 100%;
+    position: relative;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+}
+
+.lesson-bar {
+    width: 32px;
+    background-color: #d3f9d8;
+    border-radius: 4px 4px 0 0;
+    transition: height 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.duration-dot {
+    position: absolute;
+    width: 10px;
+    height: 10px;
+    background: #ffffff;
+    border: 2px solid #006bb7;
+    border-radius: 50%;
+    margin-bottom: -5px; /* Centers the dot exactly on the line coordinate */
+    transition: bottom 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.month-label {
+    height: 30px;
+    display: flex;
+    align-items: flex-end;
+    font-size: 0.85rem;
+    color: #6c757d;
+}
+
 /* ── Responsive ───────────────────────────────────────────────────── */
 
 @media (max-width: 768px) {
@@ -264,5 +357,27 @@
 
     .stats-dashboard {
         padding: 0 1rem;
+    }
+
+    .intensity-plot-section {
+        padding: 1rem;
+    }
+
+    .lesson-bar {
+        width: 14px;
+    }
+
+    .duration-dot {
+        width: 8px;
+        height: 8px;
+        margin-bottom: -4px;
+    }
+
+    .month-label {
+        font-size: 0.65rem;
+    }
+
+    .chart-legend {
+        font-size: 0.75rem;
     }
 }

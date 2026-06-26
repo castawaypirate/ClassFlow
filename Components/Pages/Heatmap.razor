@@ -58,6 +58,39 @@
     </div>
 </div>
 
+@* ── Intensity vs. Duration Plot ──────────────────────────────────── *@
+
+<div class="intensity-plot-section mt-5">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h4 class="mb-0">Intensity vs. Duration in @_selectedYear</h4>
+        <div class="chart-legend">
+            <span class="legend-item"><span class="legend-color bar-color"></span> Lessons</span>
+            <span class="legend-item"><span class="legend-color line-color"></span> Avg Minutes</span>
+        </div>
+    </div>
+
+    <div class="plot-container">
+        <svg class="svg-overlay" viewBox="0 0 1200 100" preserveAspectRatio="none">
+            <polyline points="@_svgPolylinePoints" stroke="#006bb7" stroke-width="3" fill="none" vector-effect="non-scaling-stroke" stroke-linejoin="round" />
+        </svg>
+
+        @for (int i = 0; i < 12; i++)
+        {
+            var stat = _monthlyStats[i];
+            double barHeight = (stat.LessonCount / (double)_maxMonthlyLessons) * 100;
+            double dotBottom = (stat.AverageMinutes / (double)_maxAvgMinutes) * 100;
+
+            <div class="month-col">
+                <div class="plot-area">
+                    <div class="duration-dot" style="bottom: @dotBottom%" title="Avg: @stat.AverageMinutes min"></div>
+                    <div class="lesson-bar" style="height: @Math.Max(2, barHeight)%" title="@stat.LessonCount lessons"></div>
+                </div>
+                <div class="month-label">@stat.MonthName</div>
+            </div>
+        }
+    </div>
+</div>
+
 @* ── Seasonality Analysis ─────────────────────────────────────────── *@
 
 <div class="seasonality-section mt-5">
@@ -104,6 +137,13 @@
     private int LongestStreak;
     private int TotalLessonsThisYear;
     private double TotalHoursThisYear;
+
+    // ── Intensity vs. Duration Plot ──────────────────────────────────
+
+    private List<MonthStats> _monthlyStats = new();
+    private int _maxMonthlyLessons = 1;
+    private int _maxAvgMinutes = 1;
+    private string _svgPolylinePoints = "";
 
     // ── Lifecycle ────────────────────────────────────────────────────
 
@@ -262,6 +302,32 @@
                 break;
         }
 
+        // ── Intensity vs. Duration Plot ──────────────────────────────
+        var months = new List<MonthStats>();
+        var monthNames = new[] { "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec" };
+        for (int i = 0; i < 12; i++) months.Add(new MonthStats { MonthName = monthNames[i] });
+
+        foreach (var week in yearData.Weeks)
+        {
+            int mIndex = week.StartDate.Month - 1;
+            months[mIndex].LessonCount += week.LessonCount;
+            months[mIndex].TotalMinutes += week.TotalMinutes;
+        }
+
+        _monthlyStats = months;
+        _maxMonthlyLessons = Math.Max(1, _monthlyStats.Max(m => m.LessonCount));
+        _maxAvgMinutes = Math.Max(1, _monthlyStats.Max(m => m.AverageMinutes));
+
+        // Build SVG polyline points (viewBox is 0 0 1200 100)
+        var points = new List<string>();
+        for (int i = 0; i < 12; i++)
+        {
+            int x = (i * 100) + 50; // Center of each 100-unit column
+            int y = 100 - (int)((_monthlyStats[i].AverageMinutes / (double)_maxAvgMinutes) * 100);
+            points.Add($"{x},{y}");
+        }
+        _svgPolylinePoints = string.Join(" ", points);
+
         // ── Seasonality Analysis ─────────────────────────────────────
         _seasonLessons = new Dictionary<Season, int> 
         { 
@@ -288,4 +354,14 @@
     /// </summary>
     private static string FormatWeekRange(WeekData week)
         => $"{week.StartDate.Day}/{week.StartDate.Month} - {week.EndDate.Day}/{week.EndDate.Month}";
+
+    // ── Intensity vs. Duration data model ────────────────────────────
+
+    private class MonthStats
+    {
+        public string MonthName { get; set; } = "";
+        public int LessonCount { get; set; }
+        public int TotalMinutes { get; set; }
+        public int AverageMinutes => LessonCount > 0 ? TotalMinutes / LessonCount : 0;
+    }
 }
