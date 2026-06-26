@@ -2,9 +2,11 @@
 @page "/timer/{entryId:guid}"
 @using global::ClassFlow.Models
 @using global::ClassFlow.Infrastructure.Data
+@using Microsoft.EntityFrameworkCore
 @inject NavigationManager Navigation
-@inject AppDbContext DbContext
+@inject IDbContextFactory<AppDbContext> DbFactory
 @rendermode InteractiveServer
+@implements IDisposable
 
 <div class="timer-page">
     <div class="timer-header">
@@ -52,7 +54,8 @@
     {
         if (EntryId.HasValue)
         {
-            currentEntry = await DbContext.Entries.FindAsync(EntryId.Value);
+            await using var db = await DbFactory.CreateDbContextAsync();
+            currentEntry = await db.Entries.FindAsync(EntryId.Value);
             if (currentEntry != null)
             {
                 initialMinutes = currentEntry.Minutes ?? 0;
@@ -91,7 +94,8 @@
             isRunning = false;
             stopwatch.Stop();
             timer?.Dispose();
-            pausedTime = stopwatch.Elapsed;
+            pausedTime += stopwatch.Elapsed;
+            stopwatch.Reset();
         }
     }
 
@@ -114,19 +118,20 @@
         
         try
         {
-            var dbEntry = await DbContext.Entries.FindAsync(currentEntry.Id);
+            await using var db = await DbFactory.CreateDbContextAsync();
+            var dbEntry = await db.Entries.FindAsync(currentEntry.Id);
             if (dbEntry != null)
             {
                 dbEntry.Minutes = newTotalMinutes;
                 dbEntry.UpdatedAt = DateTime.UtcNow;
-                await DbContext.SaveChangesAsync();
+                await db.SaveChangesAsync();
                 
                 currentEntry.Minutes = newTotalMinutes;
             }
         }
         catch (Exception ex)
         {
-            // Silently handle database update failures
+            Serilog.Log.Error(ex, "Failed to update minutes for entry: {EntryId}", currentEntry.Id);
         }
     }
 
@@ -142,7 +147,7 @@
     }
 
 
-    private async void GoBack()
+    private async Task GoBack()
     {
         PauseTimer();
         var currentElapsed = pausedTime + stopwatch.Elapsed;
@@ -167,6 +172,6 @@
     public void Dispose()
     {
         timer?.Dispose();
-        stopwatch?.Stop();
+        stopwatch.Stop();
     }
 }

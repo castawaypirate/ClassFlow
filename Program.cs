@@ -31,8 +31,8 @@ try
     {
         o.MaximumReceiveMessageSize = null;
     });
-    // Add DbContext
-    builder.Services.AddDbContext<AppDbContext>(options =>
+    // Add DbContextFactory
+    builder.Services.AddDbContextFactory<AppDbContext>(options =>
         options.UseSqlite(builder.Configuration.GetConnectionString("DefaultConnection")));
 
     // Register a strongly-typed ApiService
@@ -63,7 +63,8 @@ try
 
     using (var scope = app.Services.CreateScope())
     {
-        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var factory = scope.ServiceProvider.GetRequiredService<IDbContextFactory<AppDbContext>>();
+        using var db = factory.CreateDbContext();
         db.Database.Migrate();
     }
 

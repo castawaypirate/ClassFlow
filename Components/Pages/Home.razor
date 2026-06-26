@@ -5,7 +5,7 @@
 @using global::ClassFlow.Utilities
 @using Microsoft.EntityFrameworkCore
 @using Serilog
-@inject AppDbContext DbContext
+@inject IDbContextFactory<AppDbContext> DbFactory
 @inject IJSRuntime JS
 
 <div style="width: 100%; padding: 0 2rem;">
@@ -142,7 +142,8 @@
 
     private async Task LoadEntries()
     {
-        _entries = await DbContext.Entries.OrderByDescending(e => e.Order).ToListAsync();
+        await using var db = await DbFactory.CreateDbContextAsync();
+        _entries = await db.Entries.OrderByDescending(e => e.Order).ToListAsync();
         
         var today = DateOnly.FromDateTime(DateTime.Now);
         var currentSeason = SeasonHelper.GetSeasonKey(today);
@@ -209,8 +210,9 @@
     {
         if (!string.IsNullOrWhiteSpace(_newEntry))
         {
+            await using var db = await DbFactory.CreateDbContextAsync();
             var now = DateTime.UtcNow;
-            var maxOrder = await DbContext.Entries.MaxAsync(e => (int?)e.Order) ?? -1;
+            var maxOrder = await db.Entries.MaxAsync(e => (int?)e.Order) ?? -1;
             var entry = new Entry
             {
                 Id = Guid.NewGuid(),
@@ -219,8 +221,8 @@
                 UpdatedAt = now,
                 Order = maxOrder + 1
             };
-            DbContext.Entries.Add(entry);
-            await DbContext.SaveChangesAsync();
+            db.Entries.Add(entry);
+            await db.SaveChangesAsync();
             Log.Information("New entry added: {EntryId}", entry.Id);
             await LoadEntries();
             _newEntry = "";
@@ -248,24 +250,25 @@
     {
         if (_editingEntry != null)
         {
+            await using var db = await DbFactory.CreateDbContextAsync();
             if (string.IsNullOrWhiteSpace(_editingEntry.Content))
             {
-                var entry = await DbContext.Entries.FindAsync(_editingEntry.Id);
+                var entry = await db.Entries.FindAsync(_editingEntry.Id);
                 if (entry != null)
                 {
-                    DbContext.Entries.Remove(entry);
-                    await DbContext.SaveChangesAsync();
+                    db.Entries.Remove(entry);
+                    await db.SaveChangesAsync();
                     Log.Information("Entry deleted: {EntryId}", entry.Id);
                 }
             }
             else
             {
-                var entry = await DbContext.Entries.FindAsync(_editingEntry.Id);
+                var entry = await db.Entries.FindAsync(_editingEntry.Id);
                 if (entry != null)
                 {
                     entry.Content = _editingEntry.Content;
                     entry.UpdatedAt = DateTime.UtcNow;
-                    await DbContext.SaveChangesAsync();
+                    await db.SaveChangesAsync();
                     Log.Information("Entry updated: {EntryId}", entry.Id);
                 }
             }
