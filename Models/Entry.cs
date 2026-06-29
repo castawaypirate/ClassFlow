@@ -20,7 +20,11 @@ public class Entry
     public List<string>? Subjects { get; set; }
     
     public int? Minutes { get; set; }
-    
+
+    public DateTime? TimerStartedAt { get; set; }
+
+    public int AccumulatedSeconds { get; set; }
+
     public bool? IsPaid { get; set; }
     
     public string? LessonNotes { get; set; }
