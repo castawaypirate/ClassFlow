@@ -127,6 +127,7 @@
     private List<YearData> _years = new();
     private List<int> _availableYears = new();
     private int _selectedYear;
+    private List<(Entry Entry, DateOnly Date)> _parsedEntries = new();
 
     private Dictionary<Season, int> _seasonLessons = new();
     private int _maxSeasonLessons = 1;
@@ -152,12 +153,12 @@
         var entries = await DbContext.Entries.ToListAsync();
 
         // Parse a DateOnly for every entry (dateless entries fall back to today)
-        var parsed = entries
+        _parsedEntries = entries
             .Select(e => (Entry: e, Date: DateParser.ParseOrDefault(e.Content)))
             .ToList();
 
         // Determine which ISO years contain data
-        var yearsWithData = parsed
+        var yearsWithData = _parsedEntries
             .Select(p => GetIsoYear(p.Date))
             .Distinct()
             .Order()
@@ -179,7 +180,7 @@
                 var sunday = currentMonday.AddDays(6);
 
                 // Count lessons whose parsed date falls within this Mon–Sun range
-                var lessonsInWeek = parsed
+                var lessonsInWeek = _parsedEntries
                     .Where(p => p.Date >= currentMonday && p.Date <= sunday)
                     .ToList();
 
@@ -267,8 +268,9 @@
         }
 
         // ── Totals (scoped to this year) ─────────────────────────────
-        TotalLessonsThisYear = yearData.Weeks.Sum(w => w.LessonCount);
-        TotalHoursThisYear = Math.Round(yearData.Weeks.Sum(w => w.TotalMinutes) / 60.0, 1);
+        var entriesThisYear = _parsedEntries.Where(p => p.Date.Year == year).ToList();
+        TotalLessonsThisYear = entriesThisYear.Count;
+        TotalHoursThisYear = Math.Round(entriesThisYear.Sum(p => p.Entry.Minutes ?? 0) / 60.0, 1);
 
         // ── Filter out future weeks ──────────────────────────────────
         var today = DateOnly.FromDateTime(DateTime.Now);
@@ -307,11 +309,11 @@
         var monthNames = new[] { "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec" };
         for (int i = 0; i < 12; i++) months.Add(new MonthStats { MonthName = monthNames[i] });
 
-        foreach (var week in yearData.Weeks)
+        foreach (var p in entriesThisYear)
         {
-            int mIndex = week.StartDate.Month - 1;
-            months[mIndex].LessonCount += week.LessonCount;
-            months[mIndex].TotalMinutes += week.TotalMinutes;
+            int mIndex = p.Date.Month - 1;
+            months[mIndex].LessonCount++;
+            months[mIndex].TotalMinutes += p.Entry.Minutes ?? 0;
         }
 
         _monthlyStats = months;
@@ -337,10 +339,12 @@
             { Season.Winter, 0 } 
         };
 
-        foreach (var week in weeks)
+        var seasonsThisYear = _parsedEntries.Where(p => SeasonHelper.GetSeasonKey(p.Date).Year == year).ToList();
+
+        foreach (var p in seasonsThisYear)
         {
-            var season = SeasonHelper.GetSeasonKey(week.StartDate).Season;
-            _seasonLessons[season] += week.LessonCount;
+            var season = SeasonHelper.GetSeasonKey(p.Date).Season;
+            _seasonLessons[season]++;
         }
 
         _maxSeasonLessons = _seasonLessons.Values.Max();
