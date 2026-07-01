@@ -23,6 +23,9 @@ namespace ClassFlow.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("TEXT");
 
+                    b.Property<int>("AccumulatedSeconds")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("Content")
                         .IsRequired()
                         .HasColumnType("TEXT");
@@ -43,6 +46,9 @@ namespace ClassFlow.Migrations
                         .HasColumnType("INTEGER");
 
                     b.Property<string>("Subjects")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("TimerStartedAt")
                         .HasColumnType("TEXT");
 
                     b.Property<DateTime>("UpdatedAt")

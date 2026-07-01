@@ -7,7 +7,9 @@
 @inject IConfiguration Configuration
 @inject NavigationManager Navigation
 @using Serilog
+@using System.Threading
 @implements IDisposable
+@implements IAsyncDisposable
 
 @if (IsVisible || isAnimating)
 {
@@ -247,83 +249,129 @@
     private bool isMarkdownReady = false;
     private DotNetObjectReference<EntryModal>? _dotNetRef;
     private bool _escListenerAttached = false;
+    private Guid _loadToken;
+    private readonly CancellationTokenSource _cts = new();
+    private string _dbLessonNotes = "";
 
     protected override async Task OnParametersSetAsync()
     {
-        if (IsVisible && !isOpen)
+        try
         {
-            // ── Fresh open ──────────────────────────────────────────
-            isAnimating     = true;
-            isMarkdownReady = false;
-            await Task.Delay(16); // force UI repaint before applying .open
-            isOpen = true;
+            if (IsVisible && !isOpen)
+            {
+                // ── Fresh open ──────────────────────────────────────────
+                isAnimating     = true;
+                isMarkdownReady = false;
+                await Task.Delay(16, _cts.Token); // force UI repaint before applying .open
+                isOpen = true;
+    
+                await LoadEntryData();
+    
+                await Task.Delay(1000, _cts.Token);
+                
+                if (markdownEditorRef != null)
+                {
+                    lessonNotes = _dbLessonNotes; // Restore true DB value that JS might have overwritten
+                    await markdownEditorRef.SetValueAsync(lessonNotes);
+                }
 
-            await LoadEntryData();
-
-            await Task.Delay(1000);
-            isMarkdownReady = true;
-            StateHasChanged();
-
-            Log.Information("EntryModal opened for entry: {EntryId}", _currentEntryId);
+                isMarkdownReady = true;
+                StateHasChanged();
+    
+                Log.Information("EntryModal opened for entry: {EntryId}", _currentEntryId);
+            }
+            else if (IsVisible && isOpen && Entry?.Id != _currentEntryId)
+            {
+                // ── Caret navigation (modal stays open, entry changed) ──
+                await LoadEntryData();
+    
+                if (markdownEditorRef != null)
+                {
+                    lessonNotes = _dbLessonNotes; // Restore true DB value
+                    await markdownEditorRef.SetValueAsync(lessonNotes);
+                }
+    
+                StateHasChanged();
+    
+                Log.Information("EntryModal navigated to entry: {EntryId}", _currentEntryId);
+            }
+            else if (!IsVisible && isOpen)
+            {
+                // ── Close ───────────────────────────────────────────────
+                isOpen = false;
+                var entryId = _currentEntryId;
+    
+                await Task.Delay(300, _cts.Token);
+                isMarkdownReady = false;
+                isEditMode      = false;
+                isAnimating     = false;
+    
+                showConfirmDialog    = false;
+                showAddSubjectDialog = false;
+                selectedSubjectIndex = null;
+    
+                Log.Information("EntryModal closed for entry: {EntryId}", entryId);
+            }
         }
-        else if (IsVisible && isOpen && Entry?.Id != _currentEntryId)
+        catch (OperationCanceledException)
         {
-            // ── Caret navigation (modal stays open, entry changed) ──
-            await LoadEntryData();
-
-            if (markdownEditorRef != null)
-                await markdownEditorRef.SetValueAsync(lessonNotes);
-
-            StateHasChanged();
-
-            Log.Information("EntryModal navigated to entry: {EntryId}", _currentEntryId);
+            // component is being disposed — swallow silently
         }
-        else if (!IsVisible && isOpen)
+        catch (ObjectDisposedException)
         {
-            // ── Close ───────────────────────────────────────────────
-            isOpen = false;
-            var entryId = _currentEntryId;
-
-            await Task.Delay(300);
-            isMarkdownReady = false;
-            isEditMode      = false;
-            isAnimating     = false;
-
-            showConfirmDialog    = false;
-            showAddSubjectDialog = false;
-            selectedSubjectIndex = null;
-
-            Log.Information("EntryModal closed for entry: {EntryId}", entryId);
+            // _cts was disposed between awaits
         }
     }
 
     private async Task LoadEntryData()
     {
-        if (Entry == null) return;
-
-        _currentEntryId      = Entry.Id;
-        isEditMode           = false;
-        showConfirmDialog    = false;
-        showAddSubjectDialog = false;
-        selectedSubjectIndex = null;
-        subjectSaveError     = null;
-        markdownHtml         = "";
-
-        await using var db = await DbFactory.CreateDbContextAsync();
-        var dbEntry = await db.Entries.FindAsync(Entry.Id);
-        if (dbEntry == null) return;
-
-        subjects     = dbEntry.Subjects    ?? new List<string>();
-        minutesInput = dbEntry.Minutes?.ToString() ?? "";
-        isPaid       = dbEntry.IsPaid      ?? false;
-        lessonNotes  = dbEntry.LessonNotes ?? "";
-
-        disableProgressAnimation = true;
-        UpdateProgress(dbEntry.Minutes ?? 0);
-        StateHasChanged();
-
-        await Task.Delay(100);
-        disableProgressAnimation = false;
+        try
+        {
+            if (Entry == null) return;
+    
+            var myToken  = Guid.NewGuid();
+            _loadToken   = myToken;
+            var entryId = Entry.Id;
+    
+            _currentEntryId      = entryId;
+            isEditMode           = false;
+            showConfirmDialog    = false;
+            showAddSubjectDialog = false;
+            selectedSubjectIndex = null;
+            subjectSaveError     = null;
+            markdownHtml         = "";
+            tempLessonNotes      = "";
+            tempMarkdownHtml     = "";
+    
+            await using var db = await DbFactory.CreateDbContextAsync();
+            var dbEntry = await db.Entries.FindAsync(new object[] { entryId }, _cts.Token);
+            
+            if (myToken != _loadToken) return;
+            
+            if (dbEntry == null) return;
+    
+            subjects     = dbEntry.Subjects    ?? new List<string>();
+            minutesInput = dbEntry.Minutes?.ToString() ?? "";
+            isPaid       = dbEntry.IsPaid      ?? false;
+            
+            _dbLessonNotes = dbEntry.LessonNotes ?? "";
+            lessonNotes  = _dbLessonNotes;
+    
+            disableProgressAnimation = true;
+            UpdateProgress(dbEntry.Minutes ?? 0);
+            StateHasChanged();
+    
+            await Task.Delay(100, _cts.Token);
+            disableProgressAnimation = false;
+        }
+        catch (OperationCanceledException)
+        {
+            // component is being disposed — swallow silently
+        }
+        catch (ObjectDisposedException)
+        {
+            // _cts was disposed between awaits
+        }
     }
 
     private async Task OnOverlayClick()
@@ -569,8 +617,17 @@
 
     public void Dispose()
     {
+        _cts.Cancel();
+        _cts.Dispose();
+    }
+
+    public ValueTask DisposeAsync()
+    {
+        _cts.Cancel();
+        _cts.Dispose();
         _ = JS.InvokeVoidAsync("removeEscListener");
         _dotNetRef?.Dispose();
+        return ValueTask.CompletedTask;
     }
 
     [JSInvokable]

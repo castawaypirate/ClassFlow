@@ -41,14 +41,16 @@
 
 @code {
     [Parameter] public Guid? EntryId { get; set; }
-    
-    private bool isRunning = false;
-    private readonly System.Diagnostics.Stopwatch stopwatch = new();
-    private TimeSpan pausedTime = TimeSpan.Zero;
+
+    private bool isRunning;
     private string timeDisplay = "00:00:00";
-    private System.Threading.Timer? timer;
+    private System.Threading.Timer? displayTimer;
     private Entry? currentEntry;
-    private int initialMinutes = 0;
+    private int initialMinutes;
+
+    // Local copies of the persisted timer state, kept in sync with DB
+    private DateTime? timerStartedAt;
+    private int accumulatedSeconds;
 
     protected override async Task OnInitializedAsync()
     {
@@ -59,63 +61,164 @@
             if (currentEntry != null)
             {
                 initialMinutes = currentEntry.Minutes ?? 0;
+                timerStartedAt = currentEntry.TimerStartedAt;
+                accumulatedSeconds = currentEntry.AccumulatedSeconds;
+
+                // If the timer was left running (e.g. tab closed), resume it
+                if (timerStartedAt.HasValue)
+                {
+                    isRunning = true;
+                    StartDisplayTimer();
+                }
             }
         }
         UpdateDisplay();
     }
 
-    private void StartTimer()
+    private async Task StartTimer()
     {
-        if (!isRunning)
+        if (isRunning || currentEntry == null) return;
+
+        isRunning = true;
+        timerStartedAt = DateTime.UtcNow;
+
+        try
         {
-            isRunning = true;
-            stopwatch.Start();
-            
-            timer = new System.Threading.Timer(_ =>
+            await using var db = await DbFactory.CreateDbContextAsync();
+            var dbEntry = await db.Entries.FindAsync(currentEntry.Id);
+            if (dbEntry != null)
             {
-                InvokeAsync(() =>
-                {
-                    var previousDisplay = timeDisplay;
-                    UpdateDisplay();
-                    
-                    if (timeDisplay != previousDisplay)
-                    {
-                        StateHasChanged();
-                    }
-                });
-            }, null, TimeSpan.Zero, TimeSpan.FromMilliseconds(100));
+                dbEntry.TimerStartedAt = timerStartedAt;
+                dbEntry.UpdatedAt = DateTime.UtcNow;
+                await db.SaveChangesAsync();
+            }
         }
-    }
-
-    private void PauseTimer()
-    {
-        if (isRunning)
+        catch (Exception ex)
         {
-            isRunning = false;
-            stopwatch.Stop();
-            timer?.Dispose();
-            pausedTime += stopwatch.Elapsed;
-            stopwatch.Reset();
+            Serilog.Log.Error(ex, "Failed to start timer for entry: {EntryId}", currentEntry.Id);
         }
-    }
 
-    private void ResetTimer()
-    {
-        isRunning = false;
-        timer?.Dispose();
-        stopwatch.Reset();
-        pausedTime = TimeSpan.Zero;
+        StartDisplayTimer();
         UpdateDisplay();
     }
 
-    private async Task CheckAndUpdateMinutes()
+    private async Task PauseTimer()
+    {
+        if (!isRunning || currentEntry == null || !timerStartedAt.HasValue) return;
+
+        isRunning = false;
+        displayTimer?.Dispose();
+        displayTimer = null;
+
+        var elapsed = (int)(DateTime.UtcNow - timerStartedAt.Value).TotalSeconds;
+        accumulatedSeconds += elapsed;
+        timerStartedAt = null;
+
+        try
+        {
+            await using var db = await DbFactory.CreateDbContextAsync();
+            var dbEntry = await db.Entries.FindAsync(currentEntry.Id);
+            if (dbEntry != null)
+            {
+                dbEntry.AccumulatedSeconds = accumulatedSeconds;
+                dbEntry.TimerStartedAt = null;
+                dbEntry.UpdatedAt = DateTime.UtcNow;
+                await db.SaveChangesAsync();
+            }
+        }
+        catch (Exception ex)
+        {
+            Serilog.Log.Error(ex, "Failed to pause timer for entry: {EntryId}", currentEntry.Id);
+        }
+
+        UpdateDisplay();
+    }
+
+    private async Task ResetTimer()
     {
         if (currentEntry == null) return;
-        
-        var currentElapsed = isRunning ? (pausedTime + stopwatch.Elapsed) : pausedTime;
-        var totalMinutes = (int)currentElapsed.TotalMinutes;
-        var newTotalMinutes = initialMinutes + totalMinutes;
-        
+
+        isRunning = false;
+        displayTimer?.Dispose();
+        displayTimer = null;
+        accumulatedSeconds = 0;
+        timerStartedAt = null;
+
+        try
+        {
+            await using var db = await DbFactory.CreateDbContextAsync();
+            var dbEntry = await db.Entries.FindAsync(currentEntry.Id);
+            if (dbEntry != null)
+            {
+                dbEntry.AccumulatedSeconds = 0;
+                dbEntry.TimerStartedAt = null;
+                dbEntry.UpdatedAt = DateTime.UtcNow;
+                await db.SaveChangesAsync();
+            }
+        }
+        catch (Exception ex)
+        {
+            Serilog.Log.Error(ex, "Failed to reset timer for entry: {EntryId}", currentEntry.Id);
+        }
+
+        UpdateDisplay();
+    }
+
+    private void StartDisplayTimer()
+    {
+        displayTimer?.Dispose();
+        displayTimer = new System.Threading.Timer(_ =>
+        {
+            InvokeAsync(() =>
+            {
+                var previousDisplay = timeDisplay;
+                UpdateDisplay();
+
+                if (timeDisplay != previousDisplay)
+                {
+                    StateHasChanged();
+                }
+            });
+        }, null, TimeSpan.Zero, TimeSpan.FromSeconds(1));
+    }
+
+    private void UpdateDisplay()
+    {
+        double totalSeconds = accumulatedSeconds;
+        if (isRunning && timerStartedAt.HasValue)
+        {
+            totalSeconds += (DateTime.UtcNow - timerStartedAt.Value).TotalSeconds;
+        }
+
+        var displayTime = TimeSpan.FromSeconds(totalSeconds);
+        var newTimeDisplay = $"{(int)displayTime.TotalHours:D2}:{displayTime.Minutes:D2}:{displayTime.Seconds:D2}";
+
+        if (timeDisplay != newTimeDisplay)
+        {
+            timeDisplay = newTimeDisplay;
+        }
+    }
+
+    private async Task SaveMinutesAndClearTimer()
+    {
+        if (currentEntry == null) return;
+
+        // Pause first if still running
+        if (isRunning && timerStartedAt.HasValue)
+        {
+            var elapsed = (int)(DateTime.UtcNow - timerStartedAt.Value).TotalSeconds;
+            accumulatedSeconds += elapsed;
+            timerStartedAt = null;
+            isRunning = false;
+            displayTimer?.Dispose();
+            displayTimer = null;
+        }
+
+        if (accumulatedSeconds <= 0) return;
+
+        var timerMinutes = (int)(accumulatedSeconds / 60.0);
+        var newTotalMinutes = initialMinutes + timerMinutes;
+
         try
         {
             await using var db = await DbFactory.CreateDbContextAsync();
@@ -123,55 +226,34 @@
             if (dbEntry != null)
             {
                 dbEntry.Minutes = newTotalMinutes;
+                dbEntry.AccumulatedSeconds = 0;
+                dbEntry.TimerStartedAt = null;
                 dbEntry.UpdatedAt = DateTime.UtcNow;
                 await db.SaveChangesAsync();
-                
+
                 currentEntry.Minutes = newTotalMinutes;
             }
         }
         catch (Exception ex)
         {
-            Serilog.Log.Error(ex, "Failed to update minutes for entry: {EntryId}", currentEntry.Id);
+            Serilog.Log.Error(ex, "Failed to save minutes for entry: {EntryId}", currentEntry.Id);
         }
     }
-
-    private void UpdateDisplay()
-    {
-        var displayTime = isRunning ? (pausedTime + stopwatch.Elapsed) : pausedTime;
-        var newTimeDisplay = $"{(int)displayTime.TotalHours:D2}:{displayTime.Minutes:D2}:{displayTime.Seconds:D2}";
-        
-        if (timeDisplay != newTimeDisplay)
-        {
-            timeDisplay = newTimeDisplay;
-        }
-    }
-
 
     private async Task GoBack()
     {
-        PauseTimer();
-        var currentElapsed = pausedTime + stopwatch.Elapsed;
-        if (currentEntry != null && currentElapsed.TotalMinutes > 0)
-        {
-            await CheckAndUpdateMinutes();
-        }
+        await SaveMinutesAndClearTimer();
         Navigation.NavigateTo("/");
     }
-    
+
     private async Task SaveAndGoBack()
     {
-        PauseTimer();
-        var currentElapsed = pausedTime + stopwatch.Elapsed;
-        if (currentEntry != null && currentElapsed.TotalMinutes > 0)
-        {
-            await CheckAndUpdateMinutes();
-        }
+        await SaveMinutesAndClearTimer();
         Navigation.NavigateTo("/");
     }
 
     public void Dispose()
     {
-        timer?.Dispose();
-        stopwatch.Stop();
+        displayTimer?.Dispose();
     }
 }
