@@ -17,9 +17,11 @@ obj/
 *.sln.iml
 
 # Database
+Database/
 *.db
 *.db-shm
 *.db-wal
+*.db-journal
 
 # Build results
 [Dd]ebug/
