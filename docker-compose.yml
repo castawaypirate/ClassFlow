@@ -3,7 +3,7 @@ services:
     image: castawaypirate/classflow:latest
     container_name: classflow
     ports:
-      - "5000:5000"
+      - "127.0.0.1:5000:5000"
     volumes:
       - ./classflow-data/database:/app/Database
       - ./classflow-data/logs:/app/Logs
