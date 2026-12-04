@@ -1,20 +1,18 @@
-# Build stage
-FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
+# Build stage: runs natively on the build machine and cross-compiles for the
+# target platform, e.g. `docker buildx build --platform linux/arm64 .` on an x64 laptop
+FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+ARG TARGETARCH
 WORKDIR /src
 
-# Copy csproj and restore dependencies
-COPY ["ClassFlow.csproj", "./"]
-RUN dotnet restore
-
-# Copy the rest of the code
+# Copy the code, then restore and publish. Restore needs the full source: since .NET 10
+# the Blazor script (_framework/blazor.web.js) comes from a package the SDK only adds
+# when it sees the .razor files, so restoring from the csproj alone drops it
 COPY . .
+RUN dotnet restore ClassFlow.csproj -a $TARGETARCH
+RUN dotnet publish ClassFlow.csproj -c Release -a $TARGETARCH --no-restore -o /app/publish
 
-# Build and publish
-RUN dotnet build -c Release -o /app/build
-RUN dotnet publish -c Release -o /app/publish
-
-# Runtime stage
-FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS final
+# Runtime stage (.NET 10 images are Ubuntu 24.04)
+FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final
 WORKDIR /app
 
 # Install curl for health check
@@ -35,7 +33,9 @@ ENV DOTNET_RUNNING_IN_CONTAINER=true
 EXPOSE 5000
 
 # Create non-root user for security
-RUN adduser --disabled-password --gecos '' --shell /bin/bash --uid 1001 classflow && \
+# Keep uid 1001: the persistent data folders on the server are owned by it
+RUN groupadd --gid 1001 classflow && \
+    useradd --uid 1001 --gid 1001 --create-home --shell /bin/bash classflow && \
     chown -R classflow:classflow /app
 USER classflow
 
