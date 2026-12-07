@@ -27,9 +27,14 @@
                         </span>
                     </div>
                 </div>
-                <button type="button" class="esc-close-btn" title="Close (ESC)" @onclick="OnClose">
-                    <span class="esc-label">esc</span>
-                </button>
+                <div class="d-flex align-items-center">
+                    <button type="button" class="esc-close-btn delete-entry-btn" title="Delete lesson" @onclick="ShowDeleteConfirm">
+                        <i class="bi bi-trash"></i>
+                    </button>
+                    <button type="button" class="esc-close-btn" title="Close (ESC)" @onclick="OnClose">
+                        <span class="esc-label">esc</span>
+                    </button>
+                </div>
             </div>
             <div class="modal-body">
                 <div class="subjects-row">
@@ -174,6 +179,17 @@
                 </div>
             </div>
             
+            <div class="confirm-dialog-overlay@(showDeleteConfirm ? " visible" : "")">
+                <div class="confirm-dialog-box text-center">
+                    <h5 class="mb-2">delete this lesson?</h5>
+                    <p class="text-muted mb-4">@Entry?.Content — its notes, subjects, minutes and paid status go with it.</p>
+                    <div class="d-flex justify-content-center gap-4">
+                        <button class="btn btn-danger" title="Delete" @onclick="DeleteEntry" disabled="@isDeleting"><i class="bi bi-trash"></i></button>
+                        <button class="btn btn-secondary" title="Cancel" @onclick="HideDeleteConfirm"><i class="bi bi-arrow-return-left"></i></button>
+                    </div>
+                </div>
+            </div>
+
             <div class="input-dialog-overlay@(showAddSubjectDialog ? " visible" : "")">
                 <div class="input-dialog-box" tabindex="0">
                     <div>
@@ -209,6 +225,9 @@
     [Parameter]
     public EventCallback<Entry> OnNavigate { get; set; }
 
+    [Parameter]
+    public EventCallback OnDeleted { get; set; }
+
     private int _currentIndex => Entry != null ? Entries.IndexOf(Entry) : -1;
     private bool HasPrevious => _currentIndex > -1 && _currentIndex < Entries.Count - 1;
     private bool HasNext => _currentIndex > 0;
@@ -235,6 +254,8 @@
     private Guid? _currentEntryId;
     private bool isPaid = false;
     private bool showConfirmDialog = false;
+    private bool showDeleteConfirm = false;
+    private bool isDeleting = false;
     private bool intendedPaidState = false;
     private bool showPaidEmoji = false;
     private bool paidEmojiFade = false;
@@ -307,6 +328,7 @@
                 isAnimating     = false;
     
                 showConfirmDialog    = false;
+                showDeleteConfirm    = false;
                 showAddSubjectDialog = false;
                 selectedSubjectIndex = null;
     
@@ -336,6 +358,7 @@
             _currentEntryId      = entryId;
             isEditMode           = false;
             showConfirmDialog    = false;
+            showDeleteConfirm    = false;
             showAddSubjectDialog = false;
             selectedSubjectIndex = null;
             subjectSaveError     = null;
@@ -383,7 +406,7 @@
     {
         if (Entry == null) return;
         
-        if (int.TryParse(minutesInput, out int minutes))
+        if (int.TryParse(minutesInput, out int minutes) && minutes >= 0)
         {
             await JS.InvokeVoidAsync("blurElement", minutesInputRef);
             showError = false;
@@ -638,9 +661,53 @@
             showAddSubjectDialog = false;
             StateHasChanged();
         }
+        else if (showDeleteConfirm)
+        {
+            HideDeleteConfirm();
+            StateHasChanged();
+        }
         else
         {
             await OnClose.InvokeAsync();
+        }
+    }
+
+    private void ShowDeleteConfirm()
+    {
+        showDeleteConfirm = true;
+    }
+
+    private void HideDeleteConfirm()
+    {
+        showDeleteConfirm = false;
+    }
+
+    private async Task DeleteEntry()
+    {
+        if (Entry == null || isDeleting) return;
+
+        isDeleting = true;
+        var entryId = Entry.Id;
+        try
+        {
+            await using var db = await DbFactory.CreateDbContextAsync();
+            var dbEntry = await db.Entries.FindAsync(entryId);
+            if (dbEntry != null)
+            {
+                db.Entries.Remove(dbEntry);
+                await db.SaveChangesAsync();
+                Log.Information("Entry deleted: {EntryId}", entryId);
+            }
+            showDeleteConfirm = false;
+            await OnDeleted.InvokeAsync();
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "Failed to delete entry: {EntryId}", entryId);
+        }
+        finally
+        {
+            isDeleting = false;
         }
     }
 

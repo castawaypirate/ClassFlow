@@ -721,3 +721,7 @@
         max-height: 2500px !important;
     }
 }
+
+.delete-entry-btn:hover, .delete-entry-btn:focus {
+    color: #dc3545;
+}

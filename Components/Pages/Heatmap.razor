@@ -4,7 +4,7 @@
 @using global::ClassFlow.Models
 @using global::ClassFlow.Utilities
 @using Microsoft.EntityFrameworkCore
-@inject AppDbContext DbContext
+@inject IDbContextFactory<AppDbContext> DbFactory
 @inject IJSRuntime JS
 
 @* ── Heatmap Grid ─────────────────────────────────────────────────── *@
@@ -152,7 +152,10 @@
 
     protected override async Task OnInitializedAsync()
     {
-        var entries = await DbContext.Entries.ToListAsync();
+        // A short-lived context per load, like the other pages, so edits made
+        // elsewhere always show up here
+        await using var db = await DbFactory.CreateDbContextAsync();
+        var entries = await db.Entries.AsNoTracking().ToListAsync();
 
         _parsedEntries = entries
             .Select(e => (Entry: e, Date: DateParser.GetLessonDate(e)))

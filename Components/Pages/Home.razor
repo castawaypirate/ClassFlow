@@ -118,7 +118,8 @@
             Entry="_selectedEntry" 
             Entries="_entries"
             OnClose="HideModal"
-            OnNavigate="NavigateToEntry" />
+            OnNavigate="NavigateToEntry"
+            OnDeleted="OnEntryDeleted" />
 
 @code {
     private string _newEntry = "";
@@ -250,27 +251,21 @@
     {
         if (_editingEntry != null)
         {
-            await using var db = await DbFactory.CreateDbContextAsync();
+            // An empty title cancels the edit; deleting is done from the entry modal
             if (string.IsNullOrWhiteSpace(_editingEntry.Content))
             {
-                var entry = await db.Entries.FindAsync(_editingEntry.Id);
-                if (entry != null)
-                {
-                    db.Entries.Remove(entry);
-                    await db.SaveChangesAsync();
-                    Log.Information("Entry deleted: {EntryId}", entry.Id);
-                }
+                _editingEntry = null;
+                return;
             }
-            else
+
+            await using var db = await DbFactory.CreateDbContextAsync();
+            var entry = await db.Entries.FindAsync(_editingEntry.Id);
+            if (entry != null)
             {
-                var entry = await db.Entries.FindAsync(_editingEntry.Id);
-                if (entry != null)
-                {
-                    entry.Content = _editingEntry.Content;
-                    entry.UpdatedAt = DateTime.UtcNow;
-                    await db.SaveChangesAsync();
-                    Log.Information("Entry updated: {EntryId}", entry.Id);
-                }
+                entry.Content = _editingEntry.Content;
+                entry.UpdatedAt = DateTime.UtcNow;
+                await db.SaveChangesAsync();
+                Log.Information("Entry updated: {EntryId}", entry.Id);
             }
             await LoadEntries();
             _editingEntry = null;
@@ -315,6 +310,12 @@
     {
         _isModalVisible = false;
         _selectedEntry = null;
+    }
+
+    private async Task OnEntryDeleted()
+    {
+        HideModal();
+        await LoadEntries();
     }
 
     private int GetProgressPercentage(int minutes)

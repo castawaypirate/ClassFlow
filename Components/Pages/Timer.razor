@@ -10,10 +10,10 @@
 
 <div class="timer-page">
     <div class="timer-header">
-        <button class="header-btn back-btn" @onclick="GoBack">
+        <button class="header-btn back-btn" title="Back (the timer keeps its time)" @onclick="GoBack">
             <i class="bi bi-arrow-left"></i>
         </button>
-        <button class="header-btn check-btn" @onclick="SaveAndGoBack">
+        <button class="header-btn check-btn" title="Add the time to the lesson" @onclick="SaveAndGoBack">
             <i class="bi bi-check"></i>
         </button>
     </div>
@@ -46,7 +46,6 @@
     private string timeDisplay = "00:00:00";
     private System.Threading.Timer? displayTimer;
     private Entry? currentEntry;
-    private int initialMinutes;
 
     // Local copies of the persisted timer state, kept in sync with DB
     private DateTime? timerStartedAt;
@@ -60,7 +59,6 @@
             currentEntry = await db.Entries.FindAsync(EntryId.Value);
             if (currentEntry != null)
             {
-                initialMinutes = currentEntry.Minutes ?? 0;
                 timerStartedAt = currentEntry.TimerStartedAt;
                 accumulatedSeconds = currentEntry.AccumulatedSeconds;
 
@@ -216,8 +214,8 @@
 
         if (accumulatedSeconds <= 0) return;
 
-        var timerMinutes = (int)(accumulatedSeconds / 60.0);
-        var newTotalMinutes = initialMinutes + timerMinutes;
+        // Round to the nearest minute (30 s and up count as a minute)
+        var timerMinutes = (int)Math.Round(accumulatedSeconds / 60.0, MidpointRounding.AwayFromZero);
 
         try
         {
@@ -225,13 +223,19 @@
             var dbEntry = await db.Entries.FindAsync(currentEntry.Id);
             if (dbEntry != null)
             {
-                dbEntry.Minutes = newTotalMinutes;
+                // Add to the minutes as they are now, not as they were when the page
+                // opened, so an edit made in the entry modal meanwhile isn't overwritten
+                if (timerMinutes > 0)
+                {
+                    dbEntry.Minutes = (dbEntry.Minutes ?? 0) + timerMinutes;
+                }
                 dbEntry.AccumulatedSeconds = 0;
                 dbEntry.TimerStartedAt = null;
                 dbEntry.UpdatedAt = DateTime.UtcNow;
                 await db.SaveChangesAsync();
 
-                currentEntry.Minutes = newTotalMinutes;
+                currentEntry.Minutes = dbEntry.Minutes;
+                accumulatedSeconds = 0;
             }
         }
         catch (Exception ex)
@@ -240,9 +244,12 @@
         }
     }
 
-    private async Task GoBack()
+    /// <summary>
+    /// Leaves without saving. The timer's state is already stored in the database,
+    /// so a running timer keeps running and is resumed when the page is opened again.
+    /// </summary>
+    private void GoBack()
     {
-        await SaveMinutesAndClearTimer();
         Navigation.NavigateTo("/");
     }
 
