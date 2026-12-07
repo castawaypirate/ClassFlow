@@ -158,7 +158,7 @@
 
         foreach (var entry in _entries)
         {
-            var date = DateParser.ParseOrDefault(entry.Content);
+            var date = DateParser.GetLessonDate(entry);
             var season = SeasonHelper.GetSeasonKey(date);
             
             if (!grouped.ContainsKey(season))
@@ -182,7 +182,7 @@
         {
             foreach (var list in season.Values)
             {
-                list.Sort((a, b) => DateParser.ParseOrDefault(b.Content).CompareTo(DateParser.ParseOrDefault(a.Content)));
+                list.Sort((a, b) => DateParser.GetLessonDate(b).CompareTo(DateParser.GetLessonDate(a)));
             }
         }
 

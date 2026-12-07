@@ -113,12 +113,13 @@
     // ── Data structures ──────────────────────────────────────────────
 
     /// <summary>
-    /// Represents a single Monday→Sunday week with aggregated lesson data.
+    /// One Monday→Sunday week, clipped to the calendar year it is shown in,
+    /// so the first and last cells of a year may hold fewer than 7 days.
     /// </summary>
     private record WeekData(DateOnly StartDate, DateOnly EndDate, int LessonCount, int TotalMinutes);
 
     /// <summary>
-    /// Holds all weeks for a single ISO year (52 or 53 weeks).
+    /// Holds all weeks that touch a single calendar year (53 or 54 cells).
     /// </summary>
     private record YearData(int Year, List<WeekData> Weeks);
 
@@ -128,6 +129,7 @@
     private List<int> _availableYears = new();
     private int _selectedYear;
     private List<(Entry Entry, DateOnly Date)> _parsedEntries = new();
+    private HashSet<DateOnly> _mondaysWithLessons = new();
 
     private Dictionary<Season, int> _seasonLessons = new();
     private int _maxSeasonLessons = 1;
@@ -152,46 +154,42 @@
     {
         var entries = await DbContext.Entries.ToListAsync();
 
-        // Parse a DateOnly for every entry (dateless entries fall back to today)
         _parsedEntries = entries
-            .Select(e => (Entry: e, Date: DateParser.ParseOrDefault(e.Content)))
+            .Select(e => (Entry: e, Date: DateParser.GetLessonDate(e)))
             .ToList();
 
-        // Determine which ISO years contain data
-        var yearsWithData = _parsedEntries
-            .Select(p => GetIsoYear(p.Date))
+        _mondaysWithLessons = _parsedEntries.Select(p => MondayOf(p.Date)).ToHashSet();
+
+        // Everything on this page is scoped to calendar years
+        _availableYears = _parsedEntries
+            .Select(p => p.Date.Year)
             .Distinct()
             .Order()
             .ToList();
 
-        _availableYears = yearsWithData;
-
-        // Build the week grid for each year
-        foreach (var year in yearsWithData)
+        foreach (var year in _availableYears)
         {
-            var week1Monday = GetIsoWeek1Monday(year);
-            var nextYearWeek1Monday = GetIsoWeek1Monday(year + 1);
-
+            var jan1 = new DateOnly(year, 1, 1);
+            var dec31 = new DateOnly(year, 12, 31);
             var weeks = new List<WeekData>();
-            var currentMonday = week1Monday;
 
-            while (currentMonday < nextYearWeek1Monday)
+            for (var monday = MondayOf(jan1); monday <= dec31; monday = monday.AddDays(7))
             {
-                var sunday = currentMonday.AddDays(6);
+                // Clip the boundary weeks so a lesson only ever counts in its own year
+                var start = monday < jan1 ? jan1 : monday;
+                var sunday = monday.AddDays(6);
+                var end = sunday > dec31 ? dec31 : sunday;
 
-                // Count lessons whose parsed date falls within this Mon–Sun range
                 var lessonsInWeek = _parsedEntries
-                    .Where(p => p.Date >= currentMonday && p.Date <= sunday)
+                    .Where(p => p.Date >= start && p.Date <= end)
                     .ToList();
 
                 weeks.Add(new WeekData(
-                    StartDate: currentMonday,
-                    EndDate: sunday,
+                    StartDate: start,
+                    EndDate: end,
                     LessonCount: lessonsInWeek.Count,
                     TotalMinutes: lessonsInWeek.Sum(p => p.Entry.Minutes ?? 0)
                 ));
-
-                currentMonday = currentMonday.AddDays(7);
             }
 
             _years.Add(new YearData(year, weeks));
@@ -216,31 +214,16 @@
         await JS.InvokeVoidAsync("scrollToYear", year);
     }
 
-    // ── ISO 8601 week helpers ────────────────────────────────────────
+    // ── Week helpers ─────────────────────────────────────────────────
 
     /// <summary>
-    /// Returns the Monday of ISO week 1 for the given year.
-    /// ISO week 1 is defined as the week containing January 4th.
+    /// Returns the Monday of the week the date falls in.
     /// </summary>
-    private static DateOnly GetIsoWeek1Monday(int year)
+    private static DateOnly MondayOf(DateOnly date)
     {
-        var jan4 = new DateOnly(year, 1, 4);
         // DayOfWeek: Sunday=0 … Saturday=6 → convert to Mon=0 … Sun=6
-        int daysFromMonday = ((int)jan4.DayOfWeek + 6) % 7;
-        return jan4.AddDays(-daysFromMonday);
-    }
-
-    /// <summary>
-    /// Returns the ISO year a date belongs to.
-    /// Dates near year boundaries may belong to the adjacent ISO year
-    /// (e.g., Dec 31 can be ISO week 1 of the next year).
-    /// </summary>
-    private static int GetIsoYear(DateOnly date)
-    {
-        // The ISO year is the year of the Thursday in the same ISO week
-        int dayOffset = ((int)date.DayOfWeek + 6) % 7; // Mon=0 … Sun=6
-        var thursday = date.AddDays(3 - dayOffset);
-        return thursday.Year;
+        int daysFromMonday = ((int)date.DayOfWeek + 6) % 7;
+        return date.AddDays(-daysFromMonday);
     }
 
     // ── Intensity ────────────────────────────────────────────────────
@@ -254,54 +237,48 @@
     // ── Statistics ───────────────────────────────────────────────────
 
     /// <summary>
-    /// Calculates streak and totals scoped to a single year.
-    /// Streaks use strict "no grace period" — any 0-lesson week breaks it.
+    /// Calculates streaks, totals, the monthly plot and seasonality for one calendar year.
+    /// Works with no data at all: every figure is then zero.
     /// </summary>
     private void CalculateStatisticsForYear(int year)
     {
-        var yearData = _years.FirstOrDefault(y => y.Year == year);
-        if (yearData == null)
-        {
-            CurrentStreak = LongestStreak = TotalLessonsThisYear = 0;
-            TotalHoursThisYear = 0;
-            return;
-        }
-
-        // ── Totals (scoped to this year) ─────────────────────────────
         var entriesThisYear = _parsedEntries.Where(p => p.Date.Year == year).ToList();
+
+        // ── Totals ───────────────────────────────────────────────────
         TotalLessonsThisYear = entriesThisYear.Count;
         TotalHoursThisYear = Math.Round(entriesThisYear.Sum(p => p.Entry.Minutes ?? 0) / 60.0, 1);
 
-        // ── Filter out future weeks ──────────────────────────────────
-        var today = DateOnly.FromDateTime(DateTime.Now);
-        var weeks = yearData.Weeks
-            .Where(w => w.StartDate <= today)
-            .OrderBy(w => w.StartDate)
-            .ToList();
+        // ── Streaks ──────────────────────────────────────────────────
+        // Streaks count whole Monday→Sunday weeks; any week without a lesson breaks one.
+        var thisMonday = MondayOf(DateOnly.FromDateTime(DateTime.Now));
+        var firstWeek = MondayOf(new DateOnly(year, 1, 1));
+        var lastWeek = MondayOf(new DateOnly(year, 12, 31));
+        if (lastWeek > thisMonday) lastWeek = thisMonday; // ignore future weeks
 
-        // ── Longest streak (scan forward) ────────────────────────────
+        // Longest streak: only weeks that touch this year
         LongestStreak = 0;
-        int temp = 0;
-        foreach (var week in weeks)
+        int run = 0;
+        for (var monday = firstWeek; monday <= lastWeek; monday = monday.AddDays(7))
         {
-            if (week.LessonCount > 0)
-            {
-                temp++;
-                if (temp > LongestStreak) LongestStreak = temp;
-            }
-            else { temp = 0; }
+            run = _mondaysWithLessons.Contains(monday) ? run + 1 : 0;
+            if (run > LongestStreak) LongestStreak = run;
         }
 
-        // ── Current streak (scan backward from last week of year) ────
-        // Past year → count backward from final week of that year
-        // Current year → count backward from most recent past week
+        // Current streak: counts back from the year's last week (this week, for the
+        // current year) and carries on into earlier years. This week is still in
+        // progress, so having no lesson in it yet doesn't break the streak.
         CurrentStreak = 0;
-        for (int i = weeks.Count - 1; i >= 0; i--)
+        if (lastWeek >= firstWeek)
         {
-            if (weeks[i].LessonCount > 0)
+            var monday = lastWeek;
+            if (monday == thisMonday && !_mondaysWithLessons.Contains(monday))
+                monday = monday.AddDays(-7);
+
+            while (_mondaysWithLessons.Contains(monday))
+            {
                 CurrentStreak++;
-            else
-                break;
+                monday = monday.AddDays(-7);
+            }
         }
 
         // ── Intensity vs. Duration Plot ──────────────────────────────
@@ -331,24 +308,22 @@
         _svgPolylinePoints = string.Join(" ", points);
 
         // ── Seasonality Analysis ─────────────────────────────────────
-        _seasonLessons = new Dictionary<Season, int> 
-        { 
-            { Season.Spring, 0 }, 
-            { Season.Summer, 0 }, 
-            { Season.Autumn, 0 }, 
-            { Season.Winter, 0 } 
+        // Uses the same calendar year as everything else on the page, so
+        // Winter here means January, February and December of this year.
+        _seasonLessons = new Dictionary<Season, int>
+        {
+            { Season.Spring, 0 },
+            { Season.Summer, 0 },
+            { Season.Autumn, 0 },
+            { Season.Winter, 0 }
         };
 
-        var seasonsThisYear = _parsedEntries.Where(p => SeasonHelper.GetSeasonKey(p.Date).Year == year).ToList();
-
-        foreach (var p in seasonsThisYear)
+        foreach (var p in entriesThisYear)
         {
-            var season = SeasonHelper.GetSeasonKey(p.Date).Season;
-            _seasonLessons[season]++;
+            _seasonLessons[SeasonHelper.GetSeasonKey(p.Date).Season]++;
         }
 
-        _maxSeasonLessons = _seasonLessons.Values.Max();
-        if (_maxSeasonLessons == 0) _maxSeasonLessons = 1;
+        _maxSeasonLessons = Math.Max(1, _seasonLessons.Values.Max());
     }
 
     // ── Formatting ───────────────────────────────────────────────────
