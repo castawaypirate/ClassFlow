@@ -144,8 +144,14 @@
     private async Task LoadEntries()
     {
         await using var db = await DbFactory.CreateDbContextAsync();
-        _entries = await db.Entries.OrderByDescending(e => e.Order).ToListAsync();
-        
+        // Newest lesson first: by the lesson's date, then by creation order for
+        // lessons on the same day. The month columns are filled in this order and
+        // the entry modal's ‹ › arrows step through it, so both always agree.
+        _entries = (await db.Entries.ToListAsync())
+            .OrderByDescending(DateParser.GetLessonDate)
+            .ThenByDescending(e => e.Order)
+            .ToList();
+
         var today = DateOnly.FromDateTime(DateTime.Now);
         var currentSeason = SeasonHelper.GetSeasonKey(today);
         var grouped = new Dictionary<SeasonKey, Dictionary<(int Month, int Year), List<Entry>>>();
@@ -175,15 +181,6 @@
             if (grouped[season].ContainsKey(monthYearKey))
             {
                 grouped[season][monthYearKey].Add(entry);
-            }
-        }
-
-        // Sort inside each month (Descending - Most recent at top)
-        foreach (var season in grouped.Values)
-        {
-            foreach (var list in season.Values)
-            {
-                list.Sort((a, b) => DateParser.GetLessonDate(b).CompareTo(DateParser.GetLessonDate(a)));
             }
         }
 
