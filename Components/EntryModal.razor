@@ -1,6 +1,7 @@
 @using global::ClassFlow.Models
 @using global::ClassFlow.Infrastructure.Data
 @using Microsoft.EntityFrameworkCore
+@using global::ClassFlow.Utilities
 @using PSC.Blazor.Components.MarkdownEditor.Models
 @inject IJSRuntime JS
 @inject IDbContextFactory<AppDbContext> DbFactory
@@ -534,7 +535,7 @@
 
     private Task OnMarkdownValueHTMLChanged(string value)
     {
-        markdownHtml = value;
+        markdownHtml = NotesSanitizer.Sanitize(value);
         return Task.CompletedTask;
     }
 
