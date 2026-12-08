@@ -124,14 +124,23 @@
                         
                         <div class="editable-section @(isEditMode ? "show" : "hide")">
                             <div class="@(isMarkdownReady ? "markdown-editor-visible" : "markdown-editor-hidden")">
-                                <MarkdownEditor 
-                                    @ref="markdownEditorRef"
-                                    @bind-Value="@lessonNotes"
-                                    ValueHTMLChanged="@OnMarkdownValueHTMLChanged"
-                                    UploadImage="true"
-                                    CustomImageUpload="Upload"
-                                    MinHeight="150px"
-                                />
+                                @* Created once the lesson's notes are loaded, and anew for each lesson (@key), so the
+                                   editor always starts with this lesson's notes. Its first value and HTML only arrive
+                                   once its script has started, which can be slow; values from an editor that has
+                                   since been replaced are ignored *@
+                                @if (_notesEditorKey is Guid editorKey)
+                                {
+                                    <MarkdownEditor
+                                        @key="editorKey"
+                                        @ref="markdownEditorRef"
+                                        Value="@lessonNotes"
+                                        ValueChanged="@((string value) => OnMarkdownValueChanged(editorKey, value))"
+                                        ValueHTMLChanged="@((string html) => OnMarkdownValueHTMLChanged(editorKey, html))"
+                                        UploadImage="true"
+                                        CustomImageUpload="Upload"
+                                        MinHeight="150px"
+                                    />
+                                }
                                 <div class="markdown-editor-buttons">
                                     <button type="button" class="btn btn-primary me-2" title="Save" @onclick="SaveAndExitEdit">
                                         <i class="bi bi-floppy"></i>
@@ -271,7 +280,8 @@
     private bool _escListenerAttached = false;
     private Guid _loadToken;
     private readonly CancellationTokenSource _cts = new();
-    private string _dbLessonNotes = "";
+    // Set once a lesson's notes are loaded, new for each load; null while there is no editor
+    private Guid? _notesEditorKey;
 
     protected override async Task OnParametersSetAsync()
     {
@@ -282,20 +292,18 @@
                 // ── Fresh open ──────────────────────────────────────────
                 isAnimating     = true;
                 isMarkdownReady = false;
+                _notesEditorKey = null; // no editor until this lesson's notes are loaded
                 await Task.Delay(16, _cts.Token); // force UI repaint before applying .open
                 isOpen = true;
-    
-                await LoadEntryData();
-    
-                await Task.Delay(1000, _cts.Token);
-                
-                if (markdownEditorRef != null)
-                {
-                    lessonNotes = _dbLessonNotes; // Restore true DB value that JS might have overwritten
-                    await markdownEditorRef.SetValueAsync(lessonNotes);
-                }
 
-                isMarkdownReady = true;
+                await LoadEntryData();
+
+                // The notes editor shows the notes once it reports their HTML
+                // (OnMarkdownValueHTMLChanged). Without a loaded lesson there is no editor to wait for
+                if (_notesEditorKey == null)
+                {
+                    isMarkdownReady = true;
+                }
                 StateHasChanged();
     
                 Log.Information("EntryModal opened for entry: {EntryId}", _currentEntryId);
@@ -304,13 +312,7 @@
             {
                 // ── Caret navigation (modal stays open, entry changed) ──
                 await LoadEntryData();
-    
-                if (markdownEditorRef != null)
-                {
-                    lessonNotes = _dbLessonNotes; // Restore true DB value
-                    await markdownEditorRef.SetValueAsync(lessonNotes);
-                }
-    
+
                 StateHasChanged();
     
                 Log.Information("EntryModal navigated to entry: {EntryId}", _currentEntryId);
@@ -321,8 +323,9 @@
                 isOpen = false;
                 var entryId = _currentEntryId;
     
+                // isMarkdownReady is reset by the next open: resetting it here could hide the
+                // notes of a lesson opened again within these 300 ms
                 await Task.Delay(300, _cts.Token);
-                isMarkdownReady = false;
                 isEditMode      = false;
                 isAnimating     = false;
     
@@ -355,6 +358,7 @@
             var entryId = Entry.Id;
     
             _currentEntryId      = entryId;
+            _notesEditorKey      = null;
             isEditMode           = false;
             showConfirmDialog    = false;
             showDeleteConfirm    = false;
@@ -376,9 +380,9 @@
             minutesInput = dbEntry.Minutes?.ToString() ?? "";
             isPaid       = dbEntry.IsPaid      ?? false;
             
-            _dbLessonNotes = dbEntry.LessonNotes ?? "";
-            lessonNotes  = _dbLessonNotes;
-    
+            lessonNotes     = dbEntry.LessonNotes ?? "";
+            _notesEditorKey = myToken; // a new editor, started with these notes
+
             disableProgressAnimation = true;
             UpdateProgress(dbEntry.Minutes ?? 0);
             StateHasChanged();
@@ -510,10 +514,17 @@
 
     private static string GetBarColor(int percent) => ProgressColor.ForPercent(percent);
 
-    private Task OnMarkdownValueHTMLChanged(string value)
+    private void OnMarkdownValueChanged(Guid editorKey, string value)
     {
+        if (editorKey != _notesEditorKey) return; // from an editor already replaced
+        lessonNotes = value;
+    }
+
+    private void OnMarkdownValueHTMLChanged(Guid editorKey, string value)
+    {
+        if (editorKey != _notesEditorKey) return;
         markdownHtml = NotesSanitizer.Sanitize(value);
-        return Task.CompletedTask;
+        isMarkdownReady = true;
     }
 
     private void EnterEditMode()
