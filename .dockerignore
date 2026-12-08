@@ -31,10 +31,17 @@ bld/
 [Ll]og/
 [Ll]ogs/
 
-# Database
-# Don't ignore the Database directory itself
-Database/*.db-shm
-Database/*.db-wal
+# Local data: the Dockerfile creates these runtime folders itself and
+# compose mounts volumes over them, so none of their content belongs in the image
+Database/
+classflow-data/
+wwwroot/uploads/
+
+# Local-only docs and agent files
+docs/
+GEMINI.md
+AGENTS.md
+.claude/
 
 # NuGet
 *.nupkg
