@@ -31,6 +31,9 @@ bld/
 [Ll]og/
 [Ll]ogs/
 
+# Tests: the image only builds and runs the app
+tests/
+
 # Local data: the Dockerfile creates these runtime folders itself and
 # compose mounts volumes over them, so none of their content belongs in the image
 Database/
