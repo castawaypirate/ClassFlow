@@ -9,7 +9,6 @@
 @inject NavigationManager Navigation
 @using Serilog
 @using System.Threading
-@implements IDisposable
 @implements IAsyncDisposable
 
 @if (IsVisible || isAnimating)
@@ -646,12 +645,6 @@
             await JS.InvokeVoidAsync("removeEscListener");
             _escListenerAttached = false;
         }
-    }
-
-    public void Dispose()
-    {
-        _cts.Cancel();
-        _cts.Dispose();
     }
 
     public ValueTask DisposeAsync()

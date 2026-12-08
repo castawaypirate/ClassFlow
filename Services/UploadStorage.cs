@@ -21,7 +21,13 @@ public class UploadRejectedException(UploadRejection reason, string message) : E
 /// </summary>
 public class UploadStorage
 {
-    private static readonly string UploadsFolder = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot/uploads");
+    private readonly string _uploadsFolder;
+
+    public UploadStorage(IWebHostEnvironment env)
+    {
+        // WebRootPath is null when the content root has no wwwroot folder
+        _uploadsFolder = Path.Combine(env.WebRootPath ?? Path.Combine(env.ContentRootPath, "wwwroot"), "uploads");
+    }
 
     /// <summary>
     /// Throws <see cref="UploadRejectedException"/> if a file of this name and size may not be uploaded.
@@ -50,14 +56,14 @@ public class UploadStorage
     {
         Validate(fileName, content.CanSeek ? content.Length : 0);
 
-        if (!Directory.Exists(UploadsFolder))
+        if (!Directory.Exists(_uploadsFolder))
         {
-            Directory.CreateDirectory(UploadsFolder);
-            Log.Information("Uploads folder created at {UploadsFolder}", UploadsFolder);
+            Directory.CreateDirectory(_uploadsFolder);
+            Log.Information("Uploads folder created at {UploadsFolder}", _uploadsFolder);
         }
 
         var uniqueFileName = Guid.NewGuid() + Path.GetExtension(fileName).ToLowerInvariant();
-        var filePath = Path.Combine(UploadsFolder, uniqueFileName);
+        var filePath = Path.Combine(_uploadsFolder, uniqueFileName);
 
         try
         {
