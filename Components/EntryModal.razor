@@ -234,7 +234,7 @@
     private bool HasNext => _currentIndex > 0;
 
     [Inject]
-    private ApiService ApiService { get; set; } = default!;
+    private UploadStorage UploadStorage { get; set; } = default!;
 
     private string minutesInput = "";
     private string originalMinutesInput = "";
@@ -597,21 +597,22 @@
     private async Task<FileEntry> Upload(MarkdownEditor editor, FileEntry entry)
     {
         Log.Information("EntryModal file upload started: {FileName}", entry.Name);
-        if (!UploadPolicy.IsAllowed(entry.Name))
+        string url;
+        try
         {
-            Log.Warning("EntryModal rejected file type: {FileName}", entry.Name);
-            throw new Exception("File type not allowed");
+            // Reject on the reported size before decoding; SaveAsync checks the real size again
+            UploadStorage.Validate(entry.Name, entry.Size);
+            using var content = new MemoryStream(Convert.FromBase64String(entry.ContentBase64));
+            url = await UploadStorage.SaveAsync(content, entry.Name);
         }
-        if (entry.Size > UploadPolicy.MaxFileBytes)
+        catch (UploadRejectedException ex)
         {
-            Log.Warning("EntryModal rejected file over the size limit: {FileName}", entry.Name);
-            throw new Exception("File too large");
+            Log.Warning("EntryModal rejected file: {FileName} ({Reason})", entry.Name, ex.Reason);
+            throw; // the editor shows the exception message
         }
-        var bytes = Convert.FromBase64String(entry.ContentBase64);
-        var url = await ApiService.UploadFileAsync(bytes, entry.Name);
-        if (string.IsNullOrEmpty(url))
+        catch (Exception ex)
         {
-            Log.Error("EntryModal file upload failed: {FileName}", entry.Name);
+            Log.Error(ex, "EntryModal file upload failed: {FileName}", entry.Name);
             throw new Exception("Image upload failed");
         }
         entry.UploadUrl = url;

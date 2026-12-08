@@ -16,16 +16,6 @@ try
     builder.Services.AddRazorComponents()
         .AddInteractiveServerComponents();
 
-    builder.Services.AddHttpClient("Default", (sp, client) =>
-    {
-        var config = sp.GetRequiredService<IConfiguration>();
-        var baseAddress = config["ApiSettings:BaseAddress"];
-        if (!string.IsNullOrEmpty(baseAddress))
-        {
-            client.BaseAddress = new Uri(baseAddress);
-        }
-    });
-
     builder.Services.AddControllers();
 
     builder.Services.AddServerSideBlazor().AddHubOptions(o =>
@@ -36,8 +26,8 @@ try
     builder.Services.AddDbContextFactory<AppDbContext>(options =>
         options.UseSqlite(builder.Configuration.GetConnectionString("DefaultConnection")));
 
-    // Register a strongly-typed ApiService
-    builder.Services.AddScoped<ApiService>();
+    // Saves uploads to wwwroot/uploads, for EntryModal and ImageUploadController
+    builder.Services.AddSingleton<UploadStorage>();
 
     var app = builder.Build();
 

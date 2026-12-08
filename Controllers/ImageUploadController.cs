@@ -1,8 +1,6 @@
 using System;
-using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
-using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc;
 using Serilog;
 
@@ -12,15 +10,16 @@ namespace ClassFlow.Controllers;
 [Route("api/[controller]")]
 public class ImageUploadController : ControllerBase
 {
-    private readonly IWebHostEnvironment _env;
+    private readonly UploadStorage _storage;
 
-    public ImageUploadController(IWebHostEnvironment env)
+    public ImageUploadController(UploadStorage storage)
     {
-        _env = env;
+        _storage = storage;
     }
-    
+
     /// <summary>
-    /// Handles image uploads for the MarkdownEditor. Accepts a file and returns its URL.
+    /// HTTP entry point to UploadStorage: accepts a file and returns its URL.
+    /// The notes editor does not use it; EntryModal calls UploadStorage directly.
     /// </summary>
     [HttpPost("upload")]
     [RequestSizeLimit(UploadPolicy.MaxFileBytes + 1024 * 1024)] // room for the multipart overhead
@@ -45,45 +44,24 @@ public class ImageUploadController : ControllerBase
             return BadRequest("No file uploaded");
         }
 
-        var extension = Path.GetExtension(file.FileName).ToLowerInvariant();
-        if (!UploadPolicy.IsAllowed(file.FileName))
-        {
-            Log.Warning("Rejected upload with disallowed extension {Extension}", extension);
-            return BadRequest("File type not allowed");
-        }
-
-        if (file.Length > UploadPolicy.MaxFileBytes)
-        {
-            Log.Warning("Rejected upload of {Size} bytes, over the {MaxSize} byte limit", file.Length, UploadPolicy.MaxFileBytes);
-            return StatusCode(StatusCodes.Status413PayloadTooLarge, "File too large");
-        }
-
-        var uploadsFolder = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot/uploads");
-        if (!Directory.Exists(uploadsFolder))
-        {
-            Directory.CreateDirectory(uploadsFolder);
-            Log.Information("Uploads folder created at {UploadsFolder}", uploadsFolder);
-        }
-
-        var uniqueFileName = Guid.NewGuid() + extension;
-        var filePath = Path.Combine(uploadsFolder, uniqueFileName);
-
         try
         {
-            await using (var fileStream = new FileStream(filePath, FileMode.Create))
-            {
-                await file.CopyToAsync(fileStream);
-            }
-            Log.Information("File uploaded successfully: {FileName}", uniqueFileName);
+            await using var content = file.OpenReadStream();
+            var url = await _storage.SaveAsync(content, file.FileName);
+            return Ok(new { url });
         }
-        catch (Exception ex)
+        catch (UploadRejectedException ex) when (ex.Reason == UploadRejection.TooLarge)
         {
-            Log.Error(ex, "Error occurred while saving uploaded file");
+            return StatusCode(StatusCodes.Status413PayloadTooLarge, ex.Message);
+        }
+        catch (UploadRejectedException ex)
+        {
+            return BadRequest(ex.Message);
+        }
+        catch (Exception)
+        {
+            // UploadStorage has logged it
             return StatusCode(500, "Internal server error");
         }
-
-        var url = $"/uploads/{uniqueFileName}";
-        return Ok(new { url });
     }
-
 }

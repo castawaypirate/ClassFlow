@@ -12,7 +12,6 @@ services:
       - ASPNETCORE_ENVIRONMENT=Production
       - ASPNETCORE_URLS=http://+:5000
       - ConnectionStrings__DefaultConnection=Data Source=/app/Database/ClassFlow.db
-      - ApiSettings__BaseAddress=http://localhost:5000/
       - ApiSettings__MaxMinutes=120
     restart: unless-stopped
     logging:
