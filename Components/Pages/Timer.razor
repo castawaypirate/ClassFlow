@@ -2,6 +2,7 @@
 @page "/timer/{entryId:guid}"
 @using global::ClassFlow.Models
 @using global::ClassFlow.Infrastructure.Data
+@using global::ClassFlow.Utilities
 @using Microsoft.EntityFrameworkCore
 @inject NavigationManager Navigation
 @inject IDbContextFactory<AppDbContext> DbFactory
@@ -35,6 +36,15 @@
                     <i class="bi bi-stop-fill"></i>
                 </button>
             </div>
+
+            @if (errorMessage != null)
+            {
+                <div class="alert alert-danger small py-2 mt-4 mb-0" role="alert">@errorMessage</div>
+            }
+            else if (statusMessage != null)
+            {
+                <div class="alert alert-secondary small py-2 mt-4 mb-0" role="status">@statusMessage</div>
+            }
         </div>
     </div>
 </div>
@@ -46,28 +56,30 @@
     private string timeDisplay = "00:00:00";
     private System.Threading.Timer? displayTimer;
     private Entry? currentEntry;
+    private LessonTimer? lessonTimer;
 
-    // Local copies of the persisted timer state, kept in sync with DB
+    // The lesson's stored timer as this page last read or wrote it. These only drive the display:
+    // every action works from the stored timer as it is when the action runs (see LessonTimer),
+    // so a second page open on the same lesson can't count its time twice.
     private DateTime? timerStartedAt;
     private int accumulatedSeconds;
 
+    // An action is being written; clicks meanwhile (a double click on ✓, say) are ignored
+    private bool busy;
+    private string? statusMessage;
+    private string? errorMessage;
+
     protected override async Task OnInitializedAsync()
     {
+        lessonTimer = new LessonTimer(DbFactory);
         if (EntryId.HasValue)
         {
             await using var db = await DbFactory.CreateDbContextAsync();
             currentEntry = await db.Entries.FindAsync(EntryId.Value);
             if (currentEntry != null)
             {
-                timerStartedAt = currentEntry.TimerStartedAt;
-                accumulatedSeconds = currentEntry.AccumulatedSeconds;
-
-                // If the timer was left running (e.g. tab closed), resume it
-                if (timerStartedAt.HasValue)
-                {
-                    isRunning = true;
-                    StartDisplayTimer();
-                }
+                // If the timer was left running (e.g. tab closed), this resumes it
+                ShowTimer(new TimerState(currentEntry.TimerStartedAt, currentEntry.AccumulatedSeconds));
             }
         }
         UpdateDisplay();
@@ -75,90 +87,78 @@
 
     private async Task StartTimer()
     {
-        if (isRunning || currentEntry == null) return;
-
-        isRunning = true;
-        timerStartedAt = DateTime.UtcNow;
-
-        try
-        {
-            await using var db = await DbFactory.CreateDbContextAsync();
-            var dbEntry = await db.Entries.FindAsync(currentEntry.Id);
-            if (dbEntry != null)
-            {
-                dbEntry.TimerStartedAt = timerStartedAt;
-                dbEntry.UpdatedAt = DateTime.UtcNow;
-                await db.SaveChangesAsync();
-            }
-        }
-        catch (Exception ex)
-        {
-            Serilog.Log.Error(ex, "Failed to start timer for entry: {EntryId}", currentEntry.Id);
-        }
-
-        StartDisplayTimer();
-        UpdateDisplay();
+        if (isRunning) return;
+        await RunAsync("start", async (timer, entryId) => ShowStoredTimer(await timer.StartAsync(entryId, DateTime.UtcNow)));
     }
 
     private async Task PauseTimer()
     {
-        if (!isRunning || currentEntry == null || !timerStartedAt.HasValue) return;
-
-        isRunning = false;
-        displayTimer?.Dispose();
-        displayTimer = null;
-
-        var elapsed = (int)(DateTime.UtcNow - timerStartedAt.Value).TotalSeconds;
-        accumulatedSeconds += elapsed;
-        timerStartedAt = null;
-
-        try
-        {
-            await using var db = await DbFactory.CreateDbContextAsync();
-            var dbEntry = await db.Entries.FindAsync(currentEntry.Id);
-            if (dbEntry != null)
-            {
-                dbEntry.AccumulatedSeconds = accumulatedSeconds;
-                dbEntry.TimerStartedAt = null;
-                dbEntry.UpdatedAt = DateTime.UtcNow;
-                await db.SaveChangesAsync();
-            }
-        }
-        catch (Exception ex)
-        {
-            Serilog.Log.Error(ex, "Failed to pause timer for entry: {EntryId}", currentEntry.Id);
-        }
-
-        UpdateDisplay();
+        if (!isRunning) return;
+        await RunAsync("pause", async (timer, entryId) => ShowStoredTimer(await timer.PauseAsync(entryId, DateTime.UtcNow)));
     }
 
     private async Task ResetTimer()
     {
-        if (currentEntry == null) return;
+        await RunAsync("reset", async (timer, entryId) =>
+            ShowStoredTimer(await timer.ResetAsync(entryId, DateTime.UtcNow) ? TimerState.Cleared : null));
+    }
 
-        isRunning = false;
-        displayTimer?.Dispose();
-        displayTimer = null;
-        accumulatedSeconds = 0;
-        timerStartedAt = null;
+    /// <summary>
+    /// Runs one timer action against the stored timer, one at a time. If it fails, the page keeps
+    /// showing the timer as it was and an error says to try again. Returns false if it didn't run or failed.
+    /// </summary>
+    private async Task<bool> RunAsync(string action, Func<LessonTimer, Guid, Task> act)
+    {
+        if (currentEntry == null || lessonTimer == null || busy) return false;
 
+        busy = true;
+        statusMessage = null;
+        errorMessage = null;
         try
         {
-            await using var db = await DbFactory.CreateDbContextAsync();
-            var dbEntry = await db.Entries.FindAsync(currentEntry.Id);
-            if (dbEntry != null)
-            {
-                dbEntry.AccumulatedSeconds = 0;
-                dbEntry.TimerStartedAt = null;
-                dbEntry.UpdatedAt = DateTime.UtcNow;
-                await db.SaveChangesAsync();
-            }
+            await act(lessonTimer, currentEntry.Id);
+            return true;
         }
         catch (Exception ex)
         {
-            Serilog.Log.Error(ex, "Failed to reset timer for entry: {EntryId}", currentEntry.Id);
+            Serilog.Log.Error(ex, "Failed to {Action} timer for entry: {EntryId}", action, currentEntry.Id);
+            errorMessage = action == "save"
+                ? "Failed to save the time. Please try again."
+                : $"Failed to {action} the timer. Please try again.";
+            return false;
         }
+        finally
+        {
+            busy = false;
+        }
+    }
 
+    /// <summary>Shows the timer as stored after an action; null means the lesson no longer exists.</summary>
+    private void ShowStoredTimer(TimerState? stored)
+    {
+        if (stored == null)
+        {
+            ShowTimer(TimerState.Cleared);
+            errorMessage = "This lesson no longer exists.";
+            return;
+        }
+        ShowTimer(stored);
+    }
+
+    private void ShowTimer(TimerState state)
+    {
+        timerStartedAt = state.StartedAt;
+        accumulatedSeconds = state.AccumulatedSeconds;
+        isRunning = state.IsRunning;
+        if (isRunning)
+        {
+            StartDisplayTimer();
+        }
+        else
+        {
+            displayTimer?.Dispose();
+            displayTimer = null;
+        }
         UpdateDisplay();
     }
 
@@ -188,59 +188,12 @@
             totalSeconds += (DateTime.UtcNow - timerStartedAt.Value).TotalSeconds;
         }
 
-        var displayTime = TimeSpan.FromSeconds(totalSeconds);
+        var displayTime = TimeSpan.FromSeconds(Math.Max(0, totalSeconds));
         var newTimeDisplay = $"{(int)displayTime.TotalHours:D2}:{displayTime.Minutes:D2}:{displayTime.Seconds:D2}";
 
         if (timeDisplay != newTimeDisplay)
         {
             timeDisplay = newTimeDisplay;
-        }
-    }
-
-    private async Task SaveMinutesAndClearTimer()
-    {
-        if (currentEntry == null) return;
-
-        // Pause first if still running
-        if (isRunning && timerStartedAt.HasValue)
-        {
-            var elapsed = (int)(DateTime.UtcNow - timerStartedAt.Value).TotalSeconds;
-            accumulatedSeconds += elapsed;
-            timerStartedAt = null;
-            isRunning = false;
-            displayTimer?.Dispose();
-            displayTimer = null;
-        }
-
-        if (accumulatedSeconds <= 0) return;
-
-        // Round to the nearest minute (30 s and up count as a minute)
-        var timerMinutes = (int)Math.Round(accumulatedSeconds / 60.0, MidpointRounding.AwayFromZero);
-
-        try
-        {
-            await using var db = await DbFactory.CreateDbContextAsync();
-            var dbEntry = await db.Entries.FindAsync(currentEntry.Id);
-            if (dbEntry != null)
-            {
-                // Add to the minutes as they are now, not as they were when the page
-                // opened, so an edit made in the entry modal meanwhile isn't overwritten
-                if (timerMinutes > 0)
-                {
-                    dbEntry.Minutes = (dbEntry.Minutes ?? 0) + timerMinutes;
-                }
-                dbEntry.AccumulatedSeconds = 0;
-                dbEntry.TimerStartedAt = null;
-                dbEntry.UpdatedAt = DateTime.UtcNow;
-                await db.SaveChangesAsync();
-
-                currentEntry.Minutes = dbEntry.Minutes;
-                accumulatedSeconds = 0;
-            }
-        }
-        catch (Exception ex)
-        {
-            Serilog.Log.Error(ex, "Failed to save minutes for entry: {EntryId}", currentEntry.Id);
         }
     }
 
@@ -253,9 +206,31 @@
         Navigation.NavigateTo("/");
     }
 
+    /// <summary>
+    /// Adds the stored timer's time to the lesson (rounded to the nearest minute, on top of its minutes
+    /// as they are now) and clears the timer, then goes home. Stays on the page with a message if the
+    /// write failed, or if another page already saved or reset the time this page was showing.
+    /// </summary>
     private async Task SaveAndGoBack()
     {
-        await SaveMinutesAndClearTimer();
+        if (currentEntry == null)
+        {
+            Navigation.NavigateTo("/");
+            return;
+        }
+
+        var pageShowedTime = isRunning || accumulatedSeconds > 0;
+        TimerSaveResult? result = null;
+        var saved = await RunAsync("save", async (timer, entryId) => result = await timer.SaveAsync(entryId, DateTime.UtcNow));
+        if (!saved || result == null) return;
+
+        if (result.Outcome == TimerSaveOutcome.NothingToSave && pageShowedTime)
+        {
+            ShowTimer(TimerState.Cleared);
+            statusMessage = "This timer was already saved or reset in another tab.";
+            return;
+        }
+
         Navigation.NavigateTo("/");
     }
 
