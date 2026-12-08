@@ -141,11 +141,15 @@
                                         MinHeight="150px"
                                     />
                                 }
+                                @if (!string.IsNullOrEmpty(notesSaveError))
+                                {
+                                    <div class="alert alert-danger alert-sm mt-2 mb-0" role="alert">@notesSaveError</div>
+                                }
                                 <div class="markdown-editor-buttons">
-                                    <button type="button" class="btn btn-primary me-2" title="Save" @onclick="SaveAndExitEdit">
+                                    <button type="button" class="btn btn-primary me-2" title="Save" @onclick="SaveAndExitEdit" disabled="@IsSavingShownNotes">
                                         <i class="bi bi-floppy"></i>
                                     </button>
-                                    <button type="button" class="btn btn-secondary" title="Cancel" @onclick="CancelEdit">
+                                    <button type="button" class="btn btn-secondary" title="Cancel" @onclick="CancelEdit" disabled="@IsSavingShownNotes">
                                         <i class="bi bi-arrow-return-left"></i>
                                     </button>
                                 </div>
@@ -282,6 +286,10 @@
     private readonly CancellationTokenSource _cts = new();
     // Set once a lesson's notes are loaded, new for each load; null while there is no editor
     private Guid? _notesEditorKey;
+    // The editor whose notes are being saved, so its Save and Cancel wait for the save
+    private Guid? _savingNotesKey;
+    private bool IsSavingShownNotes => _savingNotesKey != null && _savingNotesKey == _notesEditorKey;
+    private string? notesSaveError;
 
     protected override async Task OnParametersSetAsync()
     {
@@ -365,6 +373,7 @@
             showAddSubjectDialog = false;
             selectedSubjectIndex = null;
             subjectSaveError     = null;
+            notesSaveError       = null;
             markdownHtml         = "";
             tempLessonNotes      = "";
             tempMarkdownHtml     = "";
@@ -539,46 +548,89 @@
     {
         tempLessonNotes = lessonNotes;
         tempMarkdownHtml = markdownHtml;
+        notesSaveError = null;
         isEditMode = true;
         Log.Information("EntryModal entered edit mode for entry: {EntryId}", Entry?.Id);
         StateHasChanged();
     }
 
+    // Leaves edit mode only once the notes are saved. If the save fails, or the lesson no longer
+    // exists, the editor stays open with the draft and an error, so the user can try again.
+    // The lesson, the draft and the editor are taken before any await: a save still running when
+    // the user switches lessons or closes the modal saves to its own lesson and leaves the next
+    // editor alone
     private async Task SaveAndExitEdit()
     {
-        isEditMode = false;
-        
-        if (Entry != null)
+        var entry = Entry;
+        if (entry == null || _notesEditorKey is not Guid editorKey || IsSavingShownNotes) return;
+        var notes = lessonNotes;
+        var html = markdownHtml;
+
+        _savingNotesKey = editorKey;
+        notesSaveError = null;
+        var saved = await SaveNotesToEntry(entry, notes);
+        if (_savingNotesKey == editorKey)
         {
-            try
-            {
-                await using var db = await DbFactory.CreateDbContextAsync();
-                var dbEntry = await db.Entries.FindAsync(Entry.Id);
-                if (dbEntry != null)
-                {
-                    dbEntry.LessonNotes = lessonNotes;
-                    dbEntry.UpdatedAt = DateTime.UtcNow;
-                    db.Entry(dbEntry).Property(e => e.LessonNotes).IsModified = true;
-                    await db.SaveChangesAsync();
-                    
-                    Entry.LessonNotes = lessonNotes;
-                    Entry.UpdatedAt = dbEntry.UpdatedAt;
-                    
-                    Log.Information("Notes saved in EntryModal for entry: {EntryId}", Entry.Id);
-                }
-            }
-            catch (Exception ex)
-            {
-                Log.Error(ex, "Failed to save notes for entry: {EntryId}", Entry.Id);
-            }
+            _savingNotesKey = null;
         }
-        
-        Log.Information("EntryModal saved notes and exited edit mode for entry: {EntryId}", Entry?.Id);
+
+        if (editorKey != _notesEditorKey) return; // another lesson, or a new load, is shown now
+
+        if (!saved)
+        {
+            notesSaveError = "Couldn't save your notes. Your draft is still here; try again.";
+        }
+        else if (lessonNotes == notes)
+        {
+            isEditMode = false;
+            Log.Information("EntryModal saved notes and exited edit mode for entry: {EntryId}", entry.Id);
+        }
+        else
+        {
+            // Typed more while saving: stay in edit mode, and Cancel now goes back to what was saved
+            tempLessonNotes = notes;
+            tempMarkdownHtml = html;
+        }
         StateHasChanged();
+    }
+
+    // Saves the notes to this lesson's row, and on success to the lesson's object in the
+    // dashboard's list. A lesson that no longer exists counts as a failure
+    private async Task<bool> SaveNotesToEntry(Entry entry, string notes)
+    {
+        var entryId = entry.Id;
+        try
+        {
+            await using var db = await DbFactory.CreateDbContextAsync();
+            var dbEntry = await db.Entries.FindAsync(entryId);
+            if (dbEntry == null)
+            {
+                Log.Warning("Notes not saved, entry no longer exists: {EntryId}", entryId);
+                return false;
+            }
+
+            dbEntry.LessonNotes = notes;
+            dbEntry.UpdatedAt = DateTime.UtcNow;
+            db.Entry(dbEntry).Property(e => e.LessonNotes).IsModified = true;
+            await db.SaveChangesAsync();
+
+            entry.LessonNotes = notes;
+            entry.UpdatedAt = dbEntry.UpdatedAt;
+
+            Log.Information("Notes saved in EntryModal for entry: {EntryId}", entryId);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "Failed to save notes for entry: {EntryId}", entryId);
+            return false;
+        }
     }
 
     private async Task CancelEdit()
     {
+        if (IsSavingShownNotes) return;
+        notesSaveError = null;
         lessonNotes = tempLessonNotes;
         markdownHtml = tempMarkdownHtml;
         if (markdownEditorRef != null)
