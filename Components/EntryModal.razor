@@ -621,7 +621,12 @@
             var htmlLink = $"<a href=\"{url}\" download>{System.Net.WebUtility.HtmlEncode(entry.Name)}</a>";
             var currentValue = await editor.GetValueAsync();
             await editor.SetValueAsync((currentValue ?? "") + "\n" + htmlLink);
+
+            // With an UploadUrl the editor would also insert image markdown, so leave it empty.
+            // The editor then treats the upload as failed and shows ErrorMessage instead of
+            // its generic "could not be uploaded"
             entry.UploadUrl = null;
+            entry.ErrorMessage = $"{entry.Name} attached as a download link";
         }
         return entry;
     }
