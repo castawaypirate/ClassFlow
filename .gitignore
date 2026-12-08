@@ -16,8 +16,10 @@ obj/
 .idea/
 *.sln.iml
 
-# Database
-Database/
+# Database: ignore everything in the folder but keep the folder itself,
+# so a fresh checkout can create the SQLite file there
+Database/*
+!Database/.gitkeep
 *.db
 *.db-shm
 *.db-wal
