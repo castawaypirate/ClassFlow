@@ -433,9 +433,11 @@
         }
         else if (!string.IsNullOrEmpty(input))
         {
+            // Nothing is saved, so show the value from before the edit again. A blank field here
+            // would be saved as "no minutes" by the next blur, even one without typing
             showError = true;
-            minutesInput = "";
-            progressPercentage = 0;
+            minutesInput = originalMinutesInput;
+            UpdateProgress(int.TryParse(originalMinutesInput, out int originalMinutes) ? originalMinutes : 0);
             Log.Warning("Invalid minutes input in EntryModal");
             await Task.Delay(2000);
             showError = false;
