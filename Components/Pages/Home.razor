@@ -7,6 +7,7 @@
 @using Serilog
 @inject IDbContextFactory<AppDbContext> DbFactory
 @inject IJSRuntime JS
+@inject IConfiguration Configuration
 
 <div style="width: 100%; padding: 0 2rem;">
     <!-- Add Entry UI -->
@@ -131,7 +132,7 @@
     private ElementReference _newEntryInput;
     private bool _isModalVisible;
     private Entry? _selectedEntry;
-    private int MaxMinutes => 120;
+    private int MaxMinutes => Configuration.GetValue<int>("ApiSettings:MaxMinutes");
 
 
     protected override async Task OnInitializedAsync()
@@ -324,28 +325,10 @@
         return 0;
     }
 
-    private string GetBarColor(int percent)
+    private static string GetBarColor(int percent)
     {
         if (percent == 0) return "#e0e0e0"; // Gray for 0%
-        if (percent <= 50)
-        {
-            return InterpolateColor("#ff2d2d", "#ffe600", percent / 50.0);
-        }
-        else
-        {
-            return InterpolateColor("#ffe600", "#4cd137", (percent - 50) / 50.0);
-        }
-    }
-
-    private string InterpolateColor(string hex1, string hex2, double t)
-    {
-        t = Math.Max(0, Math.Min(1, t));
-        var c1 = System.Drawing.ColorTranslator.FromHtml(hex1);
-        var c2 = System.Drawing.ColorTranslator.FromHtml(hex2);
-        int r = (int)(c1.R + (c2.R - c1.R) * t);
-        int g = (int)(c1.G + (c2.G - c1.G) * t);
-        int b = (int)(c1.B + (c2.B - c1.B) * t);
-        return $"rgb({r},{g},{b})";
+        return ProgressColor.ForPercent(percent);
     }
 
 
