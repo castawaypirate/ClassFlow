@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Serilog;
 
 namespace ClassFlow;
@@ -17,7 +18,7 @@ public class UploadRejectedException(UploadRejection reason, string message) : E
 }
 
 /// <summary>
-/// Saves uploaded files to wwwroot/uploads. Used directly by EntryModal.
+/// Saves uploaded files to wwwroot/uploads and deletes them again. Used directly by EntryModal.
 /// </summary>
 public class UploadStorage
 {
@@ -84,6 +85,93 @@ public class UploadStorage
 
         Log.Information("File uploaded successfully: {FileName}", uniqueFileName);
         return $"/uploads/{uniqueFileName}";
+    }
+
+    // A link to an upload as the notes editor writes it: /uploads/<name> in a markdown image
+    // ![..](/uploads/<name>) or an <a href="/uploads/<name>" download> link, optionally behind a
+    // scheme and host. The name runs up to the query, fragment, a quote, bracket or whitespace
+    private static readonly Regex UploadLinkPattern = new(
+        @"(?<![\w.~/-])(?:[a-zA-Z][a-zA-Z0-9+.-]*:)?(?://[^/\s""'<>()\[\]]*)?/uploads/(?<name>[^\s""'<>()\[\]?#]+)",
+        RegexOptions.CultureInvariant);
+
+    /// <summary>
+    /// The upload file names linked from notes markdown/HTML, URL-decoded.
+    /// Names that are not a plain file name (such as ../x or a/b) are left out.
+    /// </summary>
+    public static HashSet<string> FindLinkedFileNames(string? text)
+    {
+        var names = new HashSet<string>(StringComparer.Ordinal);
+        if (string.IsNullOrEmpty(text)) return names;
+
+        foreach (Match match in UploadLinkPattern.Matches(text))
+        {
+            var name = Uri.UnescapeDataString(match.Groups["name"].Value);
+            if (IsPlainFileName(name))
+            {
+                names.Add(name);
+            }
+        }
+        return names;
+    }
+
+    /// <summary>
+    /// The upload file names a deleted lesson's notes link that none of the remaining lessons' texts
+    /// (their notes and titles) mention. Errs towards keeping a file: a name counts as still linked
+    /// if any remaining text links it or merely contains it, ignoring case.
+    /// </summary>
+    public static HashSet<string> FindUnsharedFileNames(string? deletedNotes, IEnumerable<string?> remainingTexts)
+    {
+        var unshared = FindLinkedFileNames(deletedNotes);
+        foreach (var text in remainingTexts)
+        {
+            if (unshared.Count == 0) break;
+            if (string.IsNullOrEmpty(text)) continue;
+
+            var linked = new HashSet<string>(FindLinkedFileNames(text), StringComparer.OrdinalIgnoreCase);
+            unshared.RemoveWhere(name => linked.Contains(name) || text.Contains(name, StringComparison.OrdinalIgnoreCase));
+        }
+        return unshared;
+    }
+
+    /// <summary>
+    /// True for a bare file name: no directory part, no separators, not . or ..
+    /// </summary>
+    public static bool IsPlainFileName(string name) =>
+        !string.IsNullOrWhiteSpace(name)
+        && name != "." && name != ".."
+        && name.IndexOfAny(['/', '\\']) < 0
+        && name.IndexOfAny(Path.GetInvalidFileNameChars()) < 0
+        && !Path.IsPathRooted(name)
+        && Path.GetFileName(name) == name;
+
+    /// <summary>
+    /// Deletes these files from the uploads folder. Skips names that are not a plain file name inside it
+    /// and files that are already gone. Never throws: a file that cannot be deleted is logged and left.
+    /// </summary>
+    public void DeleteFiles(IEnumerable<string> fileNames)
+    {
+        var folder = Path.TrimEndingDirectorySeparator(Path.GetFullPath(_uploadsFolder));
+        foreach (var name in fileNames)
+        {
+            try
+            {
+                var filePath = Path.GetFullPath(Path.Combine(folder, name));
+                if (!IsPlainFileName(name) || !string.Equals(Path.GetDirectoryName(filePath), folder, StringComparison.Ordinal))
+                {
+                    Log.Warning("Refused to delete upload with unsafe name {FileName}", name);
+                    continue;
+                }
+
+                if (!File.Exists(filePath)) continue;
+
+                File.Delete(filePath);
+                Log.Information("Upload deleted: {FileName}", name);
+            }
+            catch (Exception ex)
+            {
+                Log.Error(ex, "Could not delete upload {FileName}", name);
+            }
+        }
     }
 
     private static void TryDelete(string filePath)

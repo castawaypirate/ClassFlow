@@ -678,6 +678,7 @@
                 db.Entries.Remove(dbEntry);
                 await db.SaveChangesAsync();
                 Log.Information("Entry deleted: {EntryId}", entryId);
+                await DeleteUnsharedUploads(db, entryId, dbEntry.LessonNotes);
             }
             showDeleteConfirm = false;
             await OnDeleted.InvokeAsync();
@@ -689,6 +690,31 @@
         finally
         {
             isDeleting = false;
+        }
+    }
+
+    // Runs once the lesson delete is saved. Removing a link while editing never deletes a file;
+    // this only removes the files the deleted lesson's notes link that no remaining lesson links.
+    // A failure here is logged and leaves the files, it never undoes or fails the delete
+    private async Task DeleteUnsharedUploads(AppDbContext db, Guid deletedEntryId, string? deletedNotes)
+    {
+        try
+        {
+            if (UploadStorage.FindLinkedFileNames(deletedNotes).Count == 0) return;
+
+            var remaining = await db.Entries
+                .AsNoTracking()
+                .Where(e => e.Id != deletedEntryId)
+                .Select(e => new { e.LessonNotes, e.Content })
+                .ToListAsync();
+            var unshared = UploadStorage.FindUnsharedFileNames(
+                deletedNotes, remaining.SelectMany(e => new[] { e.LessonNotes, e.Content }));
+
+            UploadStorage.DeleteFiles(unshared);
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "Failed to delete the uploads of deleted entry: {EntryId}", deletedEntryId);
         }
     }
 
