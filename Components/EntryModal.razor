@@ -405,39 +405,24 @@
         await OnClose.InvokeAsync();
     }
 
+    // The minutes input's blur handler, so the only place minutes are saved (Enter and Escape blur).
+    // The lesson can change (arrows) or the modal close while the save runs, so the lesson, the
+    // value and the load are taken before any await: the value always goes to the lesson it was
+    // typed for, and the display is only touched while that lesson is still shown
     private async Task SaveMinutes()
     {
-        if (Entry == null) return;
-        
-        if (int.TryParse(minutesInput, out int minutes) && minutes >= 0)
+        var entry = Entry;
+        if (entry == null) return;
+        var loadToken = _loadToken;
+        var input = minutesInput;
+
+        if (int.TryParse(input, out int minutes) && minutes >= 0)
         {
-            await JS.InvokeVoidAsync("blurElement", minutesInputRef);
             showError = false;
             UpdateProgress(minutes);
-            
-            try
-            {
-                await using var db = await DbFactory.CreateDbContextAsync();
-                var dbEntry = await db.Entries.FindAsync(Entry.Id);
-                if (dbEntry != null)
-                {
-                    dbEntry.Minutes = minutes;
-                    dbEntry.UpdatedAt = DateTime.UtcNow;
-                    db.Entry(dbEntry).Property(e => e.Minutes).IsModified = true;
-                    await db.SaveChangesAsync();
-                    
-                    Entry.Minutes = minutes;
-                    Entry.UpdatedAt = dbEntry.UpdatedAt;
-                    
-                    Log.Information("Minutes saved in EntryModal: {Minutes} for entry: {EntryId}", minutes, Entry.Id);
-                }
-            }
-            catch (Exception ex)
-            {
-                Log.Error(ex, "Failed to save minutes for entry: {EntryId}", Entry.Id);
-            }
-        } 
-        else if (!string.IsNullOrEmpty(minutesInput))
+            await SaveMinutesToEntry(entry, minutes);
+        }
+        else if (!string.IsNullOrEmpty(input))
         {
             showError = true;
             minutesInput = "";
@@ -446,30 +431,52 @@
             await Task.Delay(2000);
             showError = false;
         }
-        else if (string.IsNullOrEmpty(minutesInput))
+        else
         {
-            try
+            if (await SaveMinutesToEntry(entry, null) && loadToken == _loadToken)
             {
-                await using var db = await DbFactory.CreateDbContextAsync();
-                var dbEntry = await db.Entries.FindAsync(Entry.Id);
-                if (dbEntry != null)
-                {
-                    dbEntry.Minutes = null;
-                    dbEntry.UpdatedAt = DateTime.UtcNow;
-                    db.Entry(dbEntry).Property(e => e.Minutes).IsModified = true;
-                    await db.SaveChangesAsync();
-                    
-                    Entry.Minutes = null;
-                    Entry.UpdatedAt = dbEntry.UpdatedAt;
-                    
-                    progressPercentage = 0;
-                    Log.Information("Minutes removed from entry: {EntryId}", Entry.Id);
-                }
+                progressPercentage = 0;
             }
-            catch (Exception ex)
+        }
+    }
+
+    // Saves minutes (null removes them) to this lesson's row, and on success to the lesson's object
+    // in the dashboard's list
+    private async Task<bool> SaveMinutesToEntry(Entry entry, int? minutes)
+    {
+        var entryId = entry.Id;
+        try
+        {
+            await using var db = await DbFactory.CreateDbContextAsync();
+            var dbEntry = await db.Entries.FindAsync(entryId);
+            if (dbEntry == null)
             {
-                Log.Error(ex, "Failed to remove minutes for entry: {EntryId}", Entry.Id);
+                Log.Warning("Minutes not saved, entry no longer exists: {EntryId}", entryId);
+                return false;
             }
+
+            dbEntry.Minutes = minutes;
+            dbEntry.UpdatedAt = DateTime.UtcNow;
+            db.Entry(dbEntry).Property(e => e.Minutes).IsModified = true;
+            await db.SaveChangesAsync();
+
+            entry.Minutes = minutes;
+            entry.UpdatedAt = dbEntry.UpdatedAt;
+
+            if (minutes is int saved)
+            {
+                Log.Information("Minutes saved in EntryModal: {Minutes} for entry: {EntryId}", saved, entryId);
+            }
+            else
+            {
+                Log.Information("Minutes removed from entry: {EntryId}", entryId);
+            }
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "Failed to save minutes for entry: {EntryId}", entryId);
+            return false;
         }
     }
 
@@ -482,7 +489,8 @@
     {
         if (e.Key == "Enter")
         {
-            await SaveMinutes();
+            // The blur handler (SaveMinutes) saves, so Enter writes once
+            await JS.InvokeVoidAsync("blurElement", minutesInputRef);
         }
         else if (e.Key == "Escape")
         {
