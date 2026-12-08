@@ -596,6 +596,16 @@
     private async Task<FileEntry> Upload(MarkdownEditor editor, FileEntry entry)
     {
         Log.Information("EntryModal file upload started: {FileName}", entry.Name);
+        if (!UploadPolicy.IsAllowed(entry.Name))
+        {
+            Log.Warning("EntryModal rejected file type: {FileName}", entry.Name);
+            throw new Exception("File type not allowed");
+        }
+        if (entry.Size > UploadPolicy.MaxFileBytes)
+        {
+            Log.Warning("EntryModal rejected file over the size limit: {FileName}", entry.Name);
+            throw new Exception("File too large");
+        }
         var bytes = Convert.FromBase64String(entry.ContentBase64);
         var url = await ApiService.UploadFileAsync(bytes, entry.Name);
         if (string.IsNullOrEmpty(url))
@@ -606,16 +616,9 @@
         entry.UploadUrl = url;
         Log.Information("EntryModal file upload succeeded: {FileName}, URL: {Url}", entry.Name, url);
 
-        var isImage = entry.Name.EndsWith(".png", StringComparison.OrdinalIgnoreCase) ||
-                      entry.Name.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase) ||
-                      entry.Name.EndsWith(".jpeg", StringComparison.OrdinalIgnoreCase) ||
-                      entry.Name.EndsWith(".gif", StringComparison.OrdinalIgnoreCase) ||
-                      entry.Name.EndsWith(".bmp", StringComparison.OrdinalIgnoreCase) ||
-                      entry.Name.EndsWith(".webp", StringComparison.OrdinalIgnoreCase);
-
-        if (!isImage)
+        if (!UploadPolicy.IsImage(entry.Name))
         {
-            var htmlLink = $"<a href=\"{url}\" download>{entry.Name}</a>";
+            var htmlLink = $"<a href=\"{url}\" download>{System.Net.WebUtility.HtmlEncode(entry.Name)}</a>";
             var currentValue = await editor.GetValueAsync();
             await editor.SetValueAsync((currentValue ?? "") + "\n" + htmlLink);
             entry.UploadUrl = null;

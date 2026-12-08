@@ -1,6 +1,7 @@
 using ClassFlow;
 using ClassFlow.Infrastructure.Data;
 using ClassFlow.Components;
+using Microsoft.AspNetCore.StaticFiles;
 using Microsoft.EntityFrameworkCore;
 using Serilog;
 
@@ -29,7 +30,7 @@ try
 
     builder.Services.AddServerSideBlazor().AddHubOptions(o =>
     {
-        o.MaximumReceiveMessageSize = null;
+        o.MaximumReceiveMessageSize = UploadPolicy.MaxSignalRMessageBytes;
     });
     // Add DbContextFactory
     builder.Services.AddDbContextFactory<AppDbContext>(options =>
@@ -50,7 +51,28 @@ try
 
     app.UseHttpsRedirection();
 
-    app.UseStaticFiles();
+    // Plain-text note formats ASP.NET has no content type for (it would 404 them)
+    var contentTypes = new FileExtensionContentTypeProvider();
+    contentTypes.Mappings[".org"] = "text/plain";
+    contentTypes.Mappings[".md"] = "text/plain";
+
+    app.UseStaticFiles(new StaticFileOptions
+    {
+        ContentTypeProvider = contentTypes,
+        OnPrepareResponse = ctx =>
+        {
+            if (!ctx.Context.Request.Path.StartsWithSegments("/uploads")) return;
+
+            // Uploaded files never run scripts as part of ClassFlow, even ones uploaded before the allowlist
+            var headers = ctx.Context.Response.Headers;
+            headers.XContentTypeOptions = "nosniff";
+            headers.ContentSecurityPolicy = "sandbox";
+            if (!UploadPolicy.IsImage(ctx.File.Name))
+            {
+                headers.ContentDisposition = "attachment";
+            }
+        }
+    });
     app.UseAntiforgery();
 
 
