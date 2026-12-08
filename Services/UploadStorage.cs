@@ -17,7 +17,7 @@ public class UploadRejectedException(UploadRejection reason, string message) : E
 }
 
 /// <summary>
-/// Saves uploaded files to wwwroot/uploads. Used directly by EntryModal and by ImageUploadController.
+/// Saves uploaded files to wwwroot/uploads. Used directly by EntryModal.
 /// </summary>
 public class UploadStorage
 {

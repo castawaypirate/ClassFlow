@@ -21,8 +21,6 @@ try
     builder.Services.AddRazorComponents()
         .AddInteractiveServerComponents();
 
-    builder.Services.AddControllers();
-
     builder.Services.AddServerSideBlazor().AddHubOptions(o =>
     {
         o.MaximumReceiveMessageSize = UploadPolicy.MaxSignalRMessageBytes;
@@ -31,7 +29,7 @@ try
     builder.Services.AddDbContextFactory<AppDbContext>(options =>
         options.UseSqlite(builder.Configuration.GetConnectionString("DefaultConnection")));
 
-    // Saves uploads to wwwroot/uploads, for EntryModal and ImageUploadController
+    // Saves uploads to wwwroot/uploads, for EntryModal
     builder.Services.AddSingleton<UploadStorage>();
 
     var app = builder.Build();
@@ -73,8 +71,6 @@ try
 
     app.MapRazorComponents<App>()
         .AddInteractiveServerRenderMode();
-
-    app.MapControllers();
 
     app.MapGet("/health", () => Results.Ok(new { status = "healthy" }));
 
