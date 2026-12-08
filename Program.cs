@@ -5,6 +5,11 @@ using Microsoft.AspNetCore.StaticFiles;
 using Microsoft.EntityFrameworkCore;
 using Serilog;
 
+// Logs to the console until the host has read the Serilog settings, so a crash while starting up is never silent
+Log.Logger = new LoggerConfiguration()
+    .WriteTo.Console()
+    .CreateBootstrapLogger();
+
 try
 {
     var builder = WebApplication.CreateBuilder(args);
@@ -81,10 +86,12 @@ try
     }
 
     app.Run();
+    return 0;
 }
-catch (Exception ex)
+catch (Exception ex) when (ex is not HostAbortedException) // thrown on purpose by dotnet ef tooling
 {
     Log.Fatal(ex, "Application terminated unexpectedly");
+    return 1; // a non-zero exit so Docker and the shell see the failure
 }
 finally
 {
