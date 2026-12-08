@@ -13,6 +13,8 @@ services:
       - ASPNETCORE_URLS=http://+:5000
       - ConnectionStrings__DefaultConnection=Data Source=/app/Database/ClassFlow.db
       - ApiSettings__MaxMinutes=120
+      # The app's "today", current week and log times use the container's local time
+      - TZ=Europe/Athens
     restart: unless-stopped
     logging:
       driver: "json-file"
