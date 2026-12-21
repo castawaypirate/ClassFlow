@@ -1,6 +1,6 @@
 # ClassFlow
 
-I teach a friend programming, and ClassFlow is where I log each lesson: when it happened, what we covered, how long it took, my notes, and whether it has been paid. It runs on a Raspberry Pi at home.
+ClassFlow is a web app for logging programming lessons: when each one happened, what it covered, how long it took, notes, and whether it has been paid. It runs on a Raspberry Pi at home.
 
 ## Features
 
@@ -55,10 +55,6 @@ docker compose up -d
 ```
 
 The database, logs and uploads live in `classflow-data/` next to the compose file.
-
-## How it was built
-
-I designed the features and I review, test and deploy every change. Most of the code was written with AI coding agents.
 
 ## License
 
